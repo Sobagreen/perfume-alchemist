@@ -1,0 +1,2141 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Алхимия Аромата — 3D лаборатория</title>
+<style>
+/* ===== ШРИФТЫ =====
+   Russo One — индустриальный «лабораторный» дисплейный (кириллица);
+   Inter — чистый UI-текст (кириллица). Есть фолбэки для офлайна. */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Russo+One&display=swap');
+
+/* ===== ПАЛИТРА =====
+   Имена базовых переменных сохранены как были; ниже — производные. */
+:root{
+  --bg:#07080c;
+  --copper:#c8863a;
+  --gold:#e8c168;
+  --ink:#e8e4d8;
+  --dim:#98917c;
+  --green:#3ee6a0;
+  --red:#ff7b6b;
+  --amber:#ffb347;
+  --cyan:#7fd4ff;
+  --violet:#b48cff;
+
+  /* производные */
+  --bg-0:#05060a;
+  --bg-1:#0b0d12;
+  --bg-2:#12151d;
+  --bg-3:#181c26;
+  --line:#262b39;
+  --line-soft:#1c212e;
+  --copper-soft:rgba(200,134,58,.15);
+  --gold-soft:rgba(232,193,104,.14);
+  --copper-glow:0 0 0 1px rgba(200,134,58,.32), 0 0 18px rgba(200,134,58,.16);
+  --gold-glow:0 0 0 1px rgba(232,193,104,.38), 0 0 20px rgba(232,193,104,.20);
+  --r-sm:7px; --r-md:11px; --r-lg:15px;
+  --font-display:'Russo One','Segoe UI',system-ui,sans-serif;
+  --font-ui:'Inter','Segoe UI',system-ui,Roboto,Arial,sans-serif;
+  --mono:'SFMono-Regular',Consolas,'Roboto Mono',monospace;
+}
+
+/* ===== БАЗА ===== */
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg-0);color:var(--ink);
+  font-family:var(--font-ui);user-select:none;-webkit-font-smoothing:antialiased;
+  text-rendering:optimizeLegibility;}
+::selection{background:rgba(200,134,58,.35);color:var(--ink);}
+#app{display:flex;flex-direction:column;height:100%;}
+.grow{flex:1;}
+
+/* ===== СКРОЛЛБАРЫ ===== */
+::-webkit-scrollbar{width:9px;height:9px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:#2a3040;border-radius:6px;border:2px solid transparent;background-clip:padding-box;}
+::-webkit-scrollbar-thumb:hover{background:#3a4256;background-clip:padding-box;}
+
+/* ===== ШАПКА HUD ===== */
+header#hud{display:flex;align-items:center;gap:14px;padding:9px 16px;flex:0 0 auto;
+  background:linear-gradient(180deg,#141824,#0a0c12);border-bottom:1px solid var(--line);
+  box-shadow:0 2px 14px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.025);z-index:5;}
+.hud-item{display:flex;flex-direction:column;min-width:64px;gap:3px;padding-left:14px;}
+.hud-item:first-child{padding-left:0;}
+.hud-item .lbl{font-size:9px;font-weight:700;color:var(--dim);text-transform:uppercase;letter-spacing:1.6px;}
+.hud-item .val{font-size:16px;font-weight:700;color:var(--gold);line-height:1;
+  font-family:var(--font-display);font-variant-numeric:tabular-nums;letter-spacing:.3px;
+  text-shadow:0 0 12px rgba(232,193,104,.28);}
+.hud-item .val.warn{color:var(--red);text-shadow:0 0 12px rgba(255,123,107,.4);}
+
+/* ===== ЗАКАЗ ===== */
+#orderBox{display:flex;flex-direction:column;align-items:flex-end;max-width:360px;gap:5px;}
+#orderTitle{font-size:15px;font-weight:700;line-height:1.1;font-family:var(--font-display);
+  color:var(--ink);letter-spacing:.4px;}
+#orderReq{font-size:10.5px;color:var(--dim);display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end;}
+.req{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;
+  border:1px solid var(--line);background:rgba(9,11,16,.55);white-space:nowrap;
+  font-weight:600;letter-spacing:.2px;color:var(--ink);font-variant-numeric:tabular-nums;}
+.req::before{content:'';width:6px;height:6px;border-radius:50%;background:#4a5266;flex:0 0 auto;
+  box-shadow:0 0 5px rgba(255,255,255,.12);}
+.req.ok{color:var(--green);border-color:rgba(62,230,160,.45);background:rgba(62,230,160,.08);}
+.req.ok::before{background:var(--green);box-shadow:0 0 7px rgba(62,230,160,.85);}
+.req.bad{color:var(--red);border-color:rgba(255,123,107,.5);background:rgba(255,123,107,.08);}
+.req.bad::before{background:var(--red);box-shadow:0 0 7px rgba(255,123,107,.85);}
+
+/* ===== ФАЗА ===== */
+#phaseTag{padding:6px 15px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:2px;
+  border:1px solid var(--copper);color:var(--copper);white-space:nowrap;font-family:var(--font-display);
+  background:var(--copper-soft);box-shadow:var(--copper-glow);text-shadow:0 0 10px rgba(200,134,58,.4);
+  transition:background .25s,color .25s,box-shadow .25s;}
+#phaseTag.distill{color:#0b0d12;background:linear-gradient(180deg,#e2a556,#b8792f);border-color:#f0c88a;
+  text-shadow:none;animation:breathe 2.4s ease-in-out infinite;}
+@keyframes breathe{
+  0%,100%{box-shadow:0 0 0 1px rgba(240,200,138,.4),0 0 16px rgba(200,134,58,.4);}
+  50%{box-shadow:0 0 0 1px rgba(240,200,138,.62),0 0 30px rgba(200,134,58,.72);}
+}
+
+/* ===== КАРКАС ===== */
+#main{display:flex;flex:1;min-height:0;overflow:hidden;}
+
+/* ===== СЦЕНА ===== */
+#stage{flex:1;position:relative;min-width:0;background:radial-gradient(circle at 50% 36%,#151827,#05060a 80%);}
+#stage::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:1;
+  background:radial-gradient(ellipse at 50% 30%,transparent 55%,rgba(0,0,0,.5) 100%);}
+#stage canvas{display:block;width:100%;height:100%;}
+#help{position:absolute;left:16px;bottom:12px;font-size:11px;color:var(--dim);pointer-events:none;
+  line-height:1.55;z-index:2;text-shadow:0 1px 4px #000;max-width:72%;}
+#hint{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);font-size:12px;color:var(--ink);
+  background:rgba(20,24,34,.92);border:1px solid var(--copper);padding:7px 16px;border-radius:10px;
+  pointer-events:none;z-index:2;box-shadow:0 6px 18px rgba(0,0,0,.5),var(--copper-glow);backdrop-filter:blur(4px);}
+
+/* ===== ПАЛИТРА МОДУЛЕЙ ===== */
+aside#palette{flex:0 0 282px;background:linear-gradient(180deg,#11141c,#0a0c11);
+  border-left:1px solid var(--line);display:flex;flex-direction:column;overflow:hidden;z-index:4;
+  box-shadow:-6px 0 22px rgba(0,0,0,.35);}
+#palette h3{margin:0;padding:14px 16px 10px;font-size:10px;font-weight:700;letter-spacing:2.5px;
+  color:var(--dim);text-transform:uppercase;border-bottom:1px solid var(--line-soft);}
+#paletteList{flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:2px;}
+.pal-btn{display:flex;align-items:center;gap:10px;width:100%;padding:9px 10px;
+  background:linear-gradient(180deg,#161a24,#10131a);border:1px solid var(--line-soft);border-radius:var(--r-md);
+  color:var(--ink);cursor:pointer;text-align:left;font-size:12px;position:relative;
+  transition:border-color .15s,background .15s,transform .1s,box-shadow .15s;}
+.pal-btn:hover{border-color:var(--copper);background:#1b202b;transform:translateX(2px);
+  box-shadow:0 4px 14px rgba(0,0,0,.4);}
+.pal-btn:active{transform:translateX(1px) scale(.985);}
+.pal-btn:focus-visible{outline:2px solid var(--gold);outline-offset:2px;}
+.pal-btn.sel{border-color:var(--gold);background:linear-gradient(180deg,#251f14,#171309);
+  box-shadow:0 0 0 1px var(--gold),0 0 20px rgba(232,193,104,.28), inset 0 1px 0 rgba(232,193,104,.2);}
+.pal-btn.sel .nm{color:var(--gold);}
+.pal-btn .ic{width:26px;height:26px;border-radius:7px;flex:0 0 auto;display:flex;align-items:center;
+  justify-content:center;font-size:14px;background:#0b0d12;border:1px solid #333a4a;
+  box-shadow:inset 0 1px 3px rgba(0,0,0,.6);}
+.pal-btn .nm{flex:1;line-height:1.2;font-weight:600;letter-spacing:.2px;}
+.pal-btn .cnt{font-size:11px;color:var(--dim);font-weight:600;font-variant-numeric:tabular-nums;}
+.pal-btn .cnt .n{color:var(--gold);font-family:var(--font-display);}
+.pal-hint{padding:12px 16px;border-top:1px solid var(--line-soft);font-size:11px;color:var(--dim);
+  line-height:1.6;background:rgba(5,6,9,.4);}
+.legend{display:flex;gap:8px;align-items:center;margin-bottom:8px;font-size:10.5px;color:var(--dim);flex-wrap:wrap;}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:4px;vertical-align:-1px;
+  box-shadow:0 0 6px currentColor;}
+
+/* ===== ПАНЕЛЬ УПРАВЛЕНИЯ ===== */
+footer#controls{flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:11px 16px;
+  background:linear-gradient(0deg,#141824,#0a0c12);border-top:1px solid var(--line);
+  box-shadow:0 -2px 14px rgba(0,0,0,.45);z-index:5;}
+button.bt{appearance:none;border:1px solid var(--copper);background:linear-gradient(180deg,#1d222e,#12151d);
+  color:var(--ink);padding:10px 18px;border-radius:var(--r-md);font-size:12px;font-weight:700;
+  letter-spacing:1px;cursor:pointer;font-family:var(--font-display);
+  box-shadow:0 2px 8px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.06);
+  transition:transform .1s,border-color .15s,box-shadow .15s,background .15s;}
+button.bt:hover{border-color:var(--gold);
+  box-shadow:0 4px 16px rgba(0,0,0,.5),0 0 0 1px rgba(232,193,104,.25), inset 0 1px 0 rgba(255,255,255,.08);}
+button.bt:active{transform:translateY(1px);}
+button.bt:focus-visible{outline:2px solid var(--gold);outline-offset:2px;}
+button.bt:disabled{opacity:.4;cursor:not-allowed;}
+button.bt.run{background:linear-gradient(180deg,#3f2c17,#271c0e);font-size:14px;padding:13px 26px;
+  border-color:#d99a4a;color:var(--gold);text-shadow:0 0 10px rgba(232,193,104,.35);
+  box-shadow:0 3px 12px rgba(0,0,0,.5),0 0 18px rgba(200,134,58,.22);}
+button.bt.run:hover{border-color:var(--gold);
+  box-shadow:0 4px 18px rgba(0,0,0,.55),0 0 26px rgba(232,193,104,.35);}
+button.bt.boost{border-color:var(--red);color:var(--amber);user-select:none;touch-action:none;
+  text-shadow:0 0 8px rgba(255,123,107,.4);}
+button.bt.boost:hover{border-color:var(--red);
+  box-shadow:0 0 0 1px rgba(255,123,107,.35),0 0 18px rgba(255,123,107,.25);}
+button.bt.boost.held{background:linear-gradient(180deg,#ff7b6b,#d84c3c);color:#fff;border-color:#ffb3a8;
+  box-shadow:0 0 0 1px rgba(255,179,168,.6),0 0 26px rgba(255,123,107,.6);text-shadow:none;}
+
+/* ===== ШКАЛА ПЕРЕГРЕВА ===== */
+#heatWrap{width:150px;height:16px;border:1px solid var(--line);border-radius:8px;overflow:hidden;
+  background:#0a0c12;position:relative;
+  box-shadow:inset 0 2px 6px rgba(0,0,0,.7),0 1px 0 rgba(255,255,255,.03);}
+#heatBar{height:100%;width:0%;background:linear-gradient(90deg,#3ee6a0 0%,#ffb347 55%,#ff5e4d 100%);
+  transition:width .1s linear;box-shadow:0 0 12px rgba(255,123,107,.5);position:relative;}
+#heatBar::after{content:'';position:absolute;inset:0;
+  background:repeating-linear-gradient(90deg,transparent 0 6px,rgba(0,0,0,.28) 6px 7px);}
+#heatLbl{font-size:9px;color:var(--dim);letter-spacing:1.5px;font-weight:700;text-transform:uppercase;
+  white-space:nowrap;min-width:92px;font-variant-numeric:tabular-nums;}
+
+/* ===== МОДАЛЬНЫЕ ОКНА ===== */
+.modal{position:fixed;inset:0;background:rgba(4,5,8,.88);display:flex;align-items:center;justify-content:center;
+  z-index:20;backdrop-filter:blur(6px) saturate(.9);animation:fadeIn .18s ease;}
+.modal.hidden{display:none;}
+@keyframes fadeIn{from{opacity:0;}to{opacity:1;}}
+.modal-card{background:linear-gradient(180deg,#1a1e2a,#0e1016);border:1px solid #3a4052;border-radius:var(--r-lg);
+  padding:26px 30px;max-width:680px;width:92%;max-height:88vh;overflow-y:auto;
+  box-shadow:0 24px 70px rgba(0,0,0,.65), inset 0 2px 0 var(--copper);
+  animation:pop .22s cubic-bezier(.2,.9,.3,1.2);}
+@keyframes pop{from{opacity:0;transform:translateY(10px) scale(.97);}to{opacity:1;transform:none;}}
+.modal-card h2{margin:0 0 6px;color:var(--gold);font-size:22px;font-family:var(--font-display);letter-spacing:.5px;}
+.modal-card .sub{color:var(--dim);font-size:13px;margin-bottom:16px;line-height:1.5;}
+
+/* ===== РЕЗУЛЬТАТ ЗАКАЗА ===== */
+.result-rows{display:flex;flex-direction:column;gap:8px;margin:14px 0;}
+.rr{display:flex;justify-content:space-between;font-size:14px;padding:10px 12px;background:#12151d;
+  border:1px solid var(--line-soft);border-radius:var(--r-sm);gap:12px;}
+.rr span:last-child{font-weight:700;font-variant-numeric:tabular-nums;font-family:var(--font-display);}
+.rr.ok{color:var(--green);border-color:rgba(62,230,160,.25);}
+.rr.bad{color:var(--red);border-color:rgba(255,123,107,.3);}
+
+/* ===== МАГАЗИН ===== */
+.shop-grid{display:flex;flex-direction:column;gap:12px;}
+.shop-card{display:flex;gap:14px;align-items:flex-start;padding:14px;background:#14171f;
+  border:1px solid #2e3444;border-radius:var(--r-md);cursor:pointer;
+  transition:border-color .15s,background .15s,transform .12s,box-shadow .15s;}
+.shop-card:hover{border-color:var(--gold);background:#1a1e2a;transform:translateY(-2px);
+  box-shadow:0 8px 22px rgba(0,0,0,.45),0 0 0 1px rgba(232,193,104,.2);}
+.shop-card:active{transform:translateY(0);}
+.shop-card:focus-visible{outline:2px solid var(--gold);outline-offset:2px;}
+.shop-card > div:not(.ico){flex:1;min-width:0;}
+.shop-card .ico{font-size:24px;width:40px;height:40px;text-align:center;flex:0 0 auto;
+  display:flex;align-items:center;justify-content:center;background:#0b0d12;border:1px solid #333a4a;
+  border-radius:10px;box-shadow:inset 0 1px 3px rgba(0,0,0,.6);}
+.shop-card .tt{font-weight:700;color:var(--gold);font-size:14px;margin-bottom:4px;letter-spacing:.2px;}
+.shop-card .ds{font-size:12px;color:var(--dim);line-height:1.5;}
+.tag{display:inline-block;font-size:9px;font-weight:700;letter-spacing:1px;text-transform:uppercase;
+  padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--dim);margin-left:8px;vertical-align:1px;}
+
+/* ===== ТОСТ ===== */
+#toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%) translateY(8px);
+  background:rgba(20,24,34,.95);border:1px solid var(--copper);color:var(--ink);
+  padding:11px 20px;border-radius:12px;font-size:13px;font-weight:600;z-index:30;
+  opacity:0;transition:opacity .28s,transform .28s;pointer-events:none;
+  box-shadow:0 10px 28px rgba(0,0,0,.55),var(--copper-glow);backdrop-filter:blur(4px);}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+/* ===== ОБУЧЕНИЕ ===== */
+#onboard{position:fixed;inset:0;background:rgba(4,5,8,.92);display:flex;align-items:center;
+  justify-content:center;z-index:25;backdrop-filter:blur(6px);}
+#onboard.hidden{display:none;}
+#onboard .ob{max-width:580px;width:92%;background:linear-gradient(180deg,#1a1e2a,#0e1016);
+  border:1px solid #3a4052;border-radius:var(--r-lg);padding:26px 30px;max-height:90vh;overflow-y:auto;
+  box-shadow:0 24px 70px rgba(0,0,0,.65), inset 0 2px 0 var(--copper);}
+#onboard h2{margin:0 0 14px;color:var(--gold);font-family:var(--font-display);font-size:20px;letter-spacing:.4px;}
+.step{display:flex;gap:14px;margin:14px 0;align-items:flex-start;}
+.step .n{flex:0 0 26px;height:26px;border-radius:50%;background:linear-gradient(180deg,#e2a556,#b8792f);
+  color:#0b0d12;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:13px;
+  font-family:var(--font-display);box-shadow:0 0 0 1px rgba(240,200,138,.35),0 0 14px rgba(200,134,58,.35);}
+.step .t{font-size:13px;line-height:1.55;}
+.step .t b{color:var(--gold);}
+.step .t .d{color:var(--dim);font-size:12px;margin-top:2px;}
+kbd{background:#1a1e29;border:1px solid #333a4a;border-bottom-width:2px;border-radius:5px;
+  padding:1px 7px;font-size:11px;font-family:var(--font-ui);color:var(--ink);box-shadow:0 1px 0 rgba(0,0,0,.5);}
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="hud">
+    <div class="hud-item"><span class="lbl">Заказ</span><span class="val" id="hOrder">1/10</span></div>
+    <div class="hud-item"><span class="lbl">Очки</span><span class="val" id="hScore">0</span></div>
+    <div class="hud-item"><span class="lbl">Чистота</span><span class="val" id="hPurity">—</span></div>
+    <div class="hud-item"><span class="lbl">Комбо</span><span class="val" id="hCombo">0</span></div>
+    <div class="grow"></div>
+    <div id="orderBox"><div id="orderTitle">Загрузка…</div><div id="orderReq"></div></div>
+    <div id="phaseTag">ФАЗА СБОРКИ</div>
+  </header>
+
+  <div id="main">
+    <div id="stage">
+      <div id="hint"></div>
+      <div id="help"></div>
+    </div>
+    <aside id="palette">
+      <h3>Лабораторные модули</h3>
+      <div id="paletteList"></div>
+      <div class="pal-hint">
+        <div class="legend">
+          <span><span class="dot" style="background:#3ee6a0"></span>выход</span>
+          <span><span class="dot" style="background:#ffb347"></span>вход</span>
+          <span><span class="dot" style="background:#7fd4ff"></span>двустор.</span>
+        </div>
+        <span id="palHint">Поворот: <kbd>колесо</kbd> / <kbd>ПКМ</kbd> / <kbd>R</kbd>. Отмена: <kbd>Ctrl+Z</kbd>.</span>
+      </div>
+    </aside>
+  </div>
+
+  <footer id="controls">
+    <button class="bt" id="btnErase">🗑 Стереть</button>
+    <button class="bt" id="btnUndo">↩ Отменить</button>
+    <button class="bt" id="btnRotate">↻ Повернуть</button>
+    <div class="grow"></div>
+    <div id="heatWrap"><div id="heatBar"></div></div>
+    <span id="heatLbl">ПЕРЕГРЕВ</span>
+    <button class="bt boost" id="btnBoost">🔥 ФОРСАЖ ГОРЕЛОК</button>
+    <button class="bt run" id="btnRun">▶ ЗАПУСК ПЕРЕГОНКИ</button>
+  </footer>
+</div>
+
+<div class="modal hidden" id="mResult"></div>
+<div class="modal hidden" id="mShop"></div>
+<div id="toast"></div>
+
+<div id="onboard">
+  <div class="ob">
+    <h2>🏭 Подпольная парфюмерная лаборатория</h2>
+    <div class="step"><div class="n">1</div><div class="t"><b>Прими сырьё.</b> На стол привозят <b>ящики сырья</b> трёх видов:<br>
+      <span style="color:#ffb347">🍊 Цитрус (верхняя нота)</span> · <span style="color:#3ee6a0">🌿 Абсент (нота сердца)</span> · <span style="color:#f0a0a8">🪵 Мускус (базовая нота)</span>.
+      <div class="d">Размести ящик на столе — из него извлекается эссенция.</div></div></div>
+    <div class="step"><div class="n">2</div><div class="t"><b>Собери тракт.</b> Соедини ящики с <b>⚗ Финальным флаконом</b>. Зелёные точки — выходы, янтарные — входы.
+      <div class="d">Трубки соединяются сами между соседними портами. Крути модули колесом мыши или <kbd>R</kbd>.</div></div></div>
+    <div class="step"><div class="n">3</div><div class="t"><b>Перегоняй.</b> Жми «ЗАПУСК». Кликай по клапанам-тройникам, жми «ФОРСАЖ» (риск перегрева). Собери квоту до конца времени.</div></div>
+    <div style="display:flex;justify-content:flex-end;margin-top:14px"><button class="bt run" id="btnOnboard">ПОНЯТНО, НАЧАЛИ →</button></div>
+  </div>
+</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script>
+  window.__gameReady=false;
+  setTimeout(function(){
+    if(!window.__gameReady){
+      var e=document.createElement('div');
+      e.style.cssText='position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#07080c;color:#e8e4d8;z-index:99;font-family:sans-serif;padding:30px;text-align:center;line-height:1.6;';
+      e.textContent='Не удалось загрузить Three.js с CDN.\nПроверь подключение к интернету и обнови страницу.';
+      document.body.appendChild(e);
+    }
+  }, 8000);
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+/* ============ УТИЛИТЫ ============ */
+const clamp=(v,a,b)=>v<a?a:(v>b?b:v);
+const lerp=(a,b,t)=>a+(b-a)*t;
+const rand=(a,b)=>a+Math.random()*(b-a);
+const TAU=Math.PI*2;
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;}
+
+/* ============ СЕТКА ============ */
+const COLS=12, ROWS=8, CELL=1;
+const DIRS=[[0,-1],[1,0],[0,1],[-1,0]];  // N,E,S,W (col,row)
+const OPP=d=>(d+2)%4;
+const ed=(m,d)=>(d+m.rot)%4;
+const GX=c=>(c-(COLS-1)/2)*CELL;
+const GZ=r=>(r-(ROWS-1)/2)*CELL;
+
+/* ============ ЦВЕТА ============ */
+const NOTE_HEX={top:0xffb347,heart:0x3ee6a0,base:0xf0a0a8,gold:0xffd75e,accord:0xb48cff};
+const NOTE_NAME={top:'верхняя нота · цитрус',heart:'нота сердца · абсент',base:'базовая нота · мускус',gold:'золотая эссенция',accord:'аккорд · лаванда'};
+const NOTE_ICON={top:'🍊',heart:'🌿',base:'🪵',gold:'✨',accord:'💜'};
+
+/* ============ ЗВУК ============ */
+// ============================================================================
+// _audio_v2.js — richer procedural audio engine for parfume.html
+// Web Audio API, no external assets, everything synthesized.
+//
+// Drop-in replacement for the "ЗВУК" section. Keeps the same public API
+// (initAudio, tone, hiss, pluckNote, chime) and adds:
+//   startAmbient, stopAmbient, startSimmer, stopSimmer,
+//   fillArpeggio, burstSound
+//
+// ES module — integrate via `import * as SFX from './_audio_v2.js'`,
+// <script type="module">, or paste the body (minus `export`) back into
+// the single-file game.
+// ============================================================================
+
+let AC = null;          // AudioContext
+let master = null;      // master gain
+let comp = null;        // glue compressor (master -> comp -> destination)
+let noiseBuf = null;    // shared 1s white-noise buffer
+
+// Module-level state for the two long-running voices.
+let ambient = null;     // { gain, filter, oscs:[], lfo, lfoDepth }
+let simmer  = null;     // { gain, src, filter, filterLfo, filterLfoDepth, blipTimer }
+
+const PENTA = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25, 783.99, 880.00, 1046.5];
+
+const ensure = () => {
+  if (!AC) initAudio();
+  if (AC && AC.state === 'suspended') AC.resume();
+  return !!AC;
+};
+
+function initAudio() {
+  if (AC) {
+    if (AC.state === 'suspended') AC.resume();
+    return;
+  }
+  try {
+    AC = new (window.AudioContext || window.webkitAudioContext)();
+  } catch {
+    return;
+  }
+  master = AC.createGain();
+  master.gain.value = 0.55;
+
+  // Gentle glue compressor so a burst of simultaneous notes stays musical.
+  comp = AC.createDynamicsCompressor();
+  comp.threshold.value = -18;
+  comp.knee.value = 20;
+  comp.ratio.value = 3;
+  comp.attack.value = 0.003;
+  comp.release.value = 0.25;
+
+  master.connect(comp);
+  comp.connect(AC.destination);
+
+  noiseBuf = AC.createBuffer(1, AC.sampleRate, AC.sampleRate);
+  const d = noiseBuf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+}
+
+// ---------------------------------------------------------------------------
+// Core voice: a single enveloped oscillator. Signature-compatible with the
+// original, with a slightly softer attack for a more "expensive" feel.
+// ---------------------------------------------------------------------------
+function tone(freq, { type = 'sine', dur = 0.25, vol = 0.5, slide = 0, attack = 0.004 } = {}) {
+  if (!ensure()) return;
+  const t = AC.currentTime;
+  const o = AC.createOscillator();
+  const g = AC.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(freq, t);
+  if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq + slide), t + dur);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g);
+  g.connect(master);
+  o.start(t);
+  o.stop(t + dur + 0.05);
+}
+
+// ---------------------------------------------------------------------------
+// Filtered noise puff. Signature-compatible with the original.
+// ---------------------------------------------------------------------------
+function hiss(dur = 0.6, vol = 0.2, lo = 1800, hi = 9000) {
+  if (!ensure()) return;
+  const t = AC.currentTime;
+  const src = AC.createBufferSource();
+  src.buffer = noiseBuf;
+  src.loop = true;
+  const f = AC.createBiquadFilter();
+  f.type = 'bandpass';
+  f.frequency.setValueAtTime((lo + hi) / 2, t);
+  f.Q.value = 0.7;
+  const g = AC.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.04);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(f);
+  f.connect(g);
+  g.connect(master);
+  src.start(t);
+  src.stop(t + dur + 0.05);
+}
+
+// ---------------------------------------------------------------------------
+// Internal: a "bell" voice — fundamental plus two inharmonic partials, each
+// with its own exponential decay. Used by pluckNote, chime and fillArpeggio.
+// ---------------------------------------------------------------------------
+function bell(freq, { vol = 0.3, dur = 0.8, when = 0, partials = [2.0, 2.76] } = {}) {
+  const t = AC.currentTime + when;
+  const stack = [{ ratio: 1, vol: vol }, ...partials.map(r => ({ ratio: r, vol: vol * 0.35 }))];
+  const g = AC.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.003);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  g.connect(master);
+
+  for (const p of stack) {
+    const o = AC.createOscillator();
+    o.type = 'sine';
+    o.frequency.value = freq * p.ratio;
+    // slight downward pitch bend = glass/water feel
+    o.frequency.exponentialRampToValueAtTime(freq * p.ratio * 0.995, t + dur);
+    const pg = AC.createGain();
+    pg.gain.value = p.vol;
+    o.connect(pg);
+    pg.connect(g);
+    o.start(t);
+    o.stop(t + dur + 0.05);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// pluckNote — crystal/glass "plink". A short bell transient with a glassy
+// overtone plus a high-passed noise tick; pitch rises with `idx`.
+// ---------------------------------------------------------------------------
+function pluckNote(idx, vol = 0.4) {
+  if (!ensure()) return;
+  const f = PENTA[clamp(idx, 0, PENTA.length - 1)];
+
+  // Glassy body: fundamental + inharmonic partials, short decay.
+  bell(f, { vol, dur: 0.34, partials: [2.0, 2.76, 5.4] });
+
+  // High-frequency "tick" for the initial attack.
+  const t = AC.currentTime;
+  const src = AC.createBufferSource();
+  src.buffer = noiseBuf;
+  const hpf = AC.createBiquadFilter();
+  hpf.type = 'highpass';
+  hpf.frequency.value = 5000;
+  const g = AC.createGain();
+  g.gain.setValueAtTime(0.08, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+  src.connect(hpf);
+  hpf.connect(g);
+  g.connect(master);
+  src.start(t);
+  src.stop(t + 0.06);
+}
+
+// ---------------------------------------------------------------------------
+// chime — a soft bell arpeggio (kept 4 notes for compatibility, now richer).
+// ---------------------------------------------------------------------------
+function chime() {
+  if (!ensure()) return;
+  [PENTA[0], PENTA[2], PENTA[4], PENTA[7]].forEach((f, i) => {
+    bell(f, { vol: 0.22, dur: 0.7, when: i * 0.09 });
+  });
+}
+
+// ---------------------------------------------------------------------------
+// startAmbient — a soft evolving pad: 3 detuned oscillators through a
+// lowpass filter, with a slow LFO breathing on the gain.
+// ---------------------------------------------------------------------------
+function startAmbient() {
+  if (!ensure()) return;
+  if (ambient) stopAmbient();
+
+  const t = AC.currentTime;
+
+  const gain = AC.createGain();
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.exponentialRampToValueAtTime(0.16, t + 3.0); // fade in slowly
+
+  const filter = AC.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.value = 700;
+  filter.Q.value = 0.5;
+
+  // Three detuned oscillators -> one rich, slow-beating pad.
+  const base = 130.81; // C3
+  const specs = [
+    { type: 'sine', freq: base, detune: 0 },
+    { type: 'triangle', freq: base, detune: +6 },
+    { type: 'triangle', freq: base * 1.5, detune: -8 },
+  ];
+  const oscs = specs.map(s => {
+    const o = AC.createOscillator();
+    o.type = s.type;
+    o.frequency.value = s.freq;
+    o.detune.value = s.detune;
+    return o;
+  });
+
+  // Slow LFO breathing on the pad's gain.
+  const lfo = AC.createOscillator();
+  lfo.frequency.value = 0.09;
+  const lfoDepth = AC.createGain();
+  lfoDepth.gain.value = 0.05;
+
+  const lfoTarget = AC.createGain();
+  lfoTarget.gain.value = 0.11; // resting level; LFO swings around it
+
+  lfo.connect(lfoDepth);
+  lfoDepth.connect(lfoTarget.gain);
+
+  for (const o of oscs) o.connect(lfoTarget);
+  lfoTarget.connect(filter);
+  filter.connect(gain);
+  gain.connect(master);
+
+  for (const o of oscs) o.start(t);
+  lfo.start(t);
+
+  ambient = { gain, filter, oscs, lfo, lfoDepth };
+}
+
+function stopAmbient() {
+  if (!ambient) return;
+  const a = ambient;
+  ambient = null;
+  const t = AC.currentTime;
+  a.gain.gain.cancelScheduledValues(t);
+  a.gain.gain.setValueAtTime(a.gain.gain.value, t);
+  a.gain.gain.exponentialRampToValueAtTime(0.0001, t + 1.2);
+  const stopAt = t + 1.3;
+  for (const o of a.oscs) o.stop(stopAt);
+  a.lfo.stop(stopAt);
+}
+
+// ---------------------------------------------------------------------------
+// startSimmer — a quiet bubbling loop: filtered noise with an LFO wobbling
+// the filter (the "boil"), plus periodic tiny sine blips (the bubbles).
+// ---------------------------------------------------------------------------
+function startSimmer() {
+  if (!ensure()) return;
+  if (simmer) stopSimmer();
+
+  const t = AC.currentTime;
+
+  const gain = AC.createGain();
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.exponentialRampToValueAtTime(0.09, t + 0.8);
+
+  const filter = AC.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.value = 450;
+  filter.Q.value = 1.2;
+
+  // Looping noise -> filter -> gain -> master.
+  const src = AC.createBufferSource();
+  src.buffer = noiseBuf;
+  src.loop = true;
+  src.playbackRate.value = 0.7;
+
+  // LFO wobbles the filter cutoff to make the noise "boil".
+  const filterLfo = AC.createOscillator();
+  filterLfo.type = 'sine';
+  filterLfo.frequency.value = 0.6;
+  const filterLfoDepth = AC.createGain();
+  filterLfoDepth.gain.value = 220;
+  filterLfo.connect(filterLfoDepth);
+  filterLfoDepth.connect(filter.frequency);
+
+  src.connect(filter);
+  filter.connect(gain);
+  gain.connect(master);
+  src.start(t);
+  filterLfo.start(t);
+
+  // Periodic tiny sine "bubbles" at random-ish intervals.
+  const blip = () => {
+    if (!simmer) return;
+    const bt = AC.currentTime;
+    const b = AC.createOscillator();
+    b.type = 'sine';
+    b.frequency.setValueAtTime(700 + Math.random() * 900, bt);
+    b.frequency.exponentialRampToValueAtTime(1400, bt + 0.04);
+    const bg = AC.createGain();
+    bg.gain.setValueAtTime(0.0001, bt);
+    bg.gain.exponentialRampToValueAtTime(0.05, bt + 0.008);
+    bg.gain.exponentialRampToValueAtTime(0.0001, bt + 0.08);
+    b.connect(bg);
+    bg.connect(master);
+    b.start(bt);
+    b.stop(bt + 0.1);
+  };
+  const blipTimer = setInterval(() => {
+    blip();
+    // occasional double-bubble
+    if (Math.random() < 0.25) setTimeout(blip, 60);
+  }, 260);
+
+  simmer = { gain, src, filter, filterLfo, filterLfoDepth, blipTimer };
+}
+
+function stopSimmer() {
+  if (!simmer) return;
+  const s = simmer;
+  simmer = null;
+  clearInterval(s.blipTimer);
+  const t = AC.currentTime;
+  s.gain.gain.cancelScheduledValues(t);
+  s.gain.gain.setValueAtTime(s.gain.gain.value, t);
+  s.gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.5);
+  s.src.stop(t + 0.6);
+  s.filterLfo.stop(t + 0.6);
+}
+
+// ---------------------------------------------------------------------------
+// fillArpeggio — satisfying ascending arpeggio (the "filled" completion).
+// ---------------------------------------------------------------------------
+function fillArpeggio() {
+  if (!ensure()) return;
+  const seq = [0, 2, 4, 7, 9, 12, 14]; // pentatonic ascending, wrapping up an octave+
+  seq.forEach((step, i) => {
+    const f = PENTA[0] * Math.pow(2, step / 12) * 2; // bright octave
+    bell(f, { vol: 0.2, dur: 0.55, when: i * 0.07 });
+  });
+}
+
+// ---------------------------------------------------------------------------
+// burstSound — soft noise thud + descending tone, for overheat burst.
+// ---------------------------------------------------------------------------
+function burstSound() {
+  if (!ensure()) return;
+  const t = AC.currentTime;
+
+  // Soft low thud: lowpass-filtered noise.
+  const src = AC.createBufferSource();
+  src.buffer = noiseBuf;
+  src.loop = true;
+  const lp = AC.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.setValueAtTime(400, t);
+  lp.frequency.exponentialRampToValueAtTime(120, t + 0.35);
+  const g = AC.createGain();
+  g.gain.setValueAtTime(0.25, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.4);
+  src.connect(lp);
+  lp.connect(g);
+  g.connect(master);
+  src.start(t);
+  src.stop(t + 0.45);
+
+  // Descending tone sliding away.
+  tone(440, { type: 'sawtooth', dur: 0.45, vol: 0.12, slide: -360, attack: 0.006 });
+  tone(220, { type: 'sine', dur: 0.5, vol: 0.18, slide: -180, attack: 0.004 });
+}
+/* ============ КАТАЛОГ МОДУЛЕЙ ============ */
+const DEF={
+  src_top:{name:'Ящик сырья · Цитрус',short:'Цитрус',kind:'source',note:'top',
+    ports:[{d:1,role:'out'}],icon:'🍊',color:0xffb347,
+    desc:'Источник верхних нот (цедра цитруса). Капли быстрые, но испаряются за несколько секунд — веди к флакону не задерживая.'},
+  src_heart:{name:'Ящик сырья · Абсент',short:'Абсент',kind:'source',note:'heart',
+    ports:[{d:1,role:'out'}],icon:'🌿',color:0x3ee6a0,
+    desc:'Источник нот сердца (полынь, травы). Средняя скорость, стабильные очки — надёжная основа перегонки.'},
+  src_base:{name:'Ящик сырья · Мускус',short:'Мускус',kind:'source',note:'base',
+    ports:[{d:1,role:'out'}],icon:'🪵',color:0xf0a0a8,
+    desc:'Источник базовых нот (смола мускуса). Медленные тяжёлые капли с высоким множителем — живут дольше, дают больше.'},
+  flask:{name:'Финальный флакон',short:'Флакон',kind:'sink',
+    ports:[{d:3,role:'in'}],icon:'⚗',color:0xe8c168,
+    desc:'Конечная точка: принимает каплю и начисляет очки аромата. Набери квоту заказа до конца времени.'},
+  straight:{name:'Стеклянная трубка',short:'Трубка',kind:'route',
+    ports:[{d:1,role:'io'},{d:3,role:'io'}],icon:'═',color:0x7fd4ff,
+    desc:'Прямой проход: капля входит с одной стороны и выходит с противоположной, не меняясь.'},
+  elbow:{name:'Изогнутая трубка',short:'Уголок',kind:'route',
+    ports:[{d:1,role:'io'},{d:0,role:'io'}],icon:'╗',color:0x7fd4ff,
+    desc:'Поворот на 90° между соседними портами. Вращай колесом / ПКМ, чтобы направить поток.'},
+  junction:{name:'Клапан-тройник',short:'Клапан',kind:'route',
+    ports:[{d:3,role:'in'},{d:0,role:'out'},{d:1,role:'out'}],icon:'Ψ',color:0xe8c168,
+    desc:'Вход + два выхода. Во время перегонки клик по тройнику переключает, в какой выход пойдёт капля.'},
+  condenser:{name:'Спиральный конденсатор',short:'Конденсатор',kind:'proc',
+    ports:[{d:3,role:'in'},{d:1,role:'out'}],icon:'❄',color:0x7fd4ff,
+    desc:'Охлаждает проходящую каплю: −4 перегрева и +0.15 чистоты (с мутацией «Криогенная ванна» +0.25).'},
+  fixative:{name:'Фиксатор шлейфа',short:'Фиксатор',kind:'aura',
+    ports:[],icon:'✧',color:0xb48cff,
+    desc:'Пассивная аура радиусом 1 клетка: соседние капли не испаряются. Спасает верхние ноты на длинных линиях.'},
+  splitter:{name:'Капиллярный расщепитель',short:'Расщепитель',kind:'proc',
+    ports:[{d:3,role:'in'},{d:0,role:'out'},{d:1,role:'out'}],icon:'ϒ',color:0x7fd4ff,
+    desc:'Делит 1 каплю на 2 (по 0.6 ценности каждая) и раздаёт по двум выходам. Разветвляй поток на два пути.'},
+  enfleurage:{name:'Анфлеражная пластина',short:'Анфлераж',kind:'special',
+    ports:[{d:1,role:'out'}],icon:'☾',color:0xffd75e,
+    desc:'Впитывает энергию проходящих рядом капель и раз в несколько секунд рождает золотую каплю (высокая ценность).'},
+  burner:{name:'Спиртовая горелка',short:'Горелка',kind:'proc',
+    ports:[{d:3,role:'in'},{d:1,role:'out'}],icon:'🔥',color:0xff7b6b,
+    desc:'Нагревает каплю: множитель +0.6 и скорость ×1.4, но добавляет +6 перегрева. Быстро и горячо — рискованно.'},
+  vat:{name:'Мацерационный чан',short:'Чан',kind:'proc',
+    ports:[{d:3,role:'in'},{d:1,role:'out'}],icon:'Ω',color:0xb48cff,
+    desc:'Копит 3 капли внутри, затем выпускает единый «Аккорд»: ценности суммируются, множитель ×3.'},
+  resonator:{name:'Стеклянный резонатор',short:'Резонатор',kind:'proc',
+    ports:[{d:3,role:'in'},{d:1,role:'out'}],icon:'◎',color:0x9b6bff,
+    desc:'Пропускает каплю (+0.3 множителя) и излучает волну: ускоряет все капли в радиусе 2.2 клетки.'},
+  catalyst:{name:'Платиновый катализатор',short:'Катализатор',kind:'proc',
+    ports:[{d:3,role:'in'},{d:1,role:'out'}],icon:'✦',color:0xe8c168,
+    desc:'Каждая 3-я прошедшая капля дублируется: вторая копия с +0.8 множителя и +0.1 чистоты.'},
+  filter:{name:'Угольный фильтр',short:'Фильтр',kind:'proc',
+    ports:[{d:3,role:'in'},{d:1,role:'out'}],icon:'◍',color:0x9a947f,
+    desc:'Если капля перегрета или мутная — чистит до чистоты 1 и даёт +0.5 множителя; иначе просто +0.1 чистоты.'},
+  siphon:{name:'Вакуумный сифон',short:'Сифон',kind:'proc',
+    ports:[{d:3,role:'in'},{d:1,role:'out'}],icon:'∿',color:0x7fd4ff,
+    desc:'Вакуум затягивает каплю: скорость ×1.6, ценность ×1.2 и +0.2 множителя.'},
+  prism:{name:'Кварцевая призма',short:'Призма',kind:'proc',
+    ports:[{d:3,role:'in'},{d:1,role:'out'}],icon:'△',color:0xffb347,
+    desc:'Преломляет ноту в более лёгкую (база→сердце→верх): +0.5 множителя за переход, +0.1 чистоты и +0.3 множителя.'},
+  centrifuge:{name:'Центрифуга',short:'Центрифуга',kind:'proc',
+    ports:[{d:3,role:'in'},{d:1,role:'out'}],icon:'⚙',color:0x7fd4ff,
+    desc:'Если капля перегрета — очищает (чистота 1) и удваивает ценность; иначе +0.2 чистоты. Всегда +0.4 множителя.'},
+  mixer:{name:'Атласный смеситель',short:'Смеситель',kind:'proc',
+    ports:[{d:3,role:'in'},{d:1,role:'in'},{d:0,role:'out'}],icon:'🧬',color:0xff8ad1,
+    desc:'Сливает две капли с разных входов в одну: ценности складываются, чистота усредняется, нота берётся тяжелее. +0.8 множителя.'},
+  rotator:{name:'Дозирующий ротатор',short:'Ротатор',kind:'proc',
+    ports:[{d:3,role:'in'},{d:0,role:'out'},{d:1,role:'out'}],icon:'🔀',color:0x7fd4ff,
+    desc:'Поочерёдно раздаёт капли в два выхода. Клик по нему переключает: авто-чередование → выход A → выход B.'},
+  bomb:{name:'Арома-бомба',short:'Бомба',kind:'special',
+    ports:[{d:3,role:'in'}],icon:'💥',color:0xff7b6b,
+    desc:'Поглощает каплю. Если она золотая/аккордная/перегретая — взрыв: все капли на столе ×1.5 ценности и сброс перегрева.'},
+};
+const PAL_ORDER=['src_top','src_heart','src_base','flask','straight','elbow','junction',
+  'condenser','fixative','splitter','enfleurage','burner','vat','resonator','catalyst','filter','siphon','prism','centrifuge','mixer','rotator','bomb'];
+const PROC_SPECIAL=['condenser','splitter','enfleurage','burner','vat','resonator','catalyst','filter','siphon','prism','centrifuge','mixer','rotator','bomb'];
+
+/* ============ СОСТОЯНИЕ ============ */
+let board=[], drops=[], floats=[];
+let phase='build', orderIdx=0;
+let score=0, grandTotal=0, combo=0, comboTimer=0;
+let puritySum=0, purityCount=0;
+let noteCounts={top:0,heart:0,base:0,gold:0,accord:0};
+let overheat=0, boost=false, overheatPeak=0;
+let distillTime=0, distillLimit=45;
+let owned={}, muts={};
+let selectedPalette=null, paletteRot=0;
+let selectedCell=null, eraseMode=false, hoverCell=null;
+let links=new Set(), broken=new Set();
+let toastTimer=null, shake=0;
+let undoStack=[], redoStack=[];
+
+const ORDERS=[
+  {name:'Первая капля', desc:'Лаборатория просыпается. Просто наполни флакон — без выпендрёжа.', quota:30,  minPurity:0.0,  time:45, note:null,    noteNeed:0},
+  {name:'Чистые линии', desc:'Клиент морщится от осадка. Включи конденсатор и держи линию холодной.', quota:55,  minPurity:0.45, time:50, note:null,    noteNeed:0},
+  {name:'Сердце лаванды', desc:'Ему нужна не голова, а середина — стойкая, зелёная, честная.', quota:75,  minPurity:0.40, time:52, note:'heart',  noteNeed:7},
+  {name:'Тяжёлый мускус', desc:'Заказ от старого парфюмера: база решает. Медленно, но на вес золота.', quota:120, minPurity:0.50, time:55, note:'base',   noteNeed:6},
+  {name:'Цитрусовая молния', desc:'Вечеринка через час. Выжми верхние ноты на максимальной скорости.', quota:90,  minPurity:0.45, time:38, note:'top',    noteNeed:14},
+  {name:'Золотая жила', desc:'Коллекционер платит только за золотые капли. Построй анфлераж.', quota:150, minPurity:0.60, time:58, note:'gold',   noteNeed:4},
+  {name:'Идеальная чистота', desc:'Гурман требует абсолют. Ни единой примеси — только чистая эссенция.', quota:140, minPurity:0.90, time:56, note:null,    noteNeed:0},
+  {name:'Аккорд мастера', desc:'Три ноты, один удар. Свари их в чане и подай единым дыханием.', quota:240, minPurity:0.70, time:62, note:'accord', noteNeed:3},
+  {name:'Ночь и золото', desc:'Экзамен: золото в шлейфе и комбо без сбоев. Всё сразу.', quota:320, minPurity:0.78, time:66, note:'gold',   noteNeed:5},
+  {name:'Абсолют', desc:'Шедевр века. База, чистота и объём — собери всё, чему научился.', quota:420, minPurity:0.85, time:72, note:'base',   noteNeed:10},
+];
+const MUTATIONS={
+  torrent:{name:'Поток',          icon:'⚡', desc:'Капли движутся на 50% быстрее (×1.5).'},
+  amber:  {name:'Янтарное сердце',icon:'🪵', desc:'Базовые ноты: множитель ×2.0 и испаряются на 30% медленнее.'},
+  zest:   {name:'Цитрусовая цедра',icon:'🍊',desc:'Верхние ноты: ценность ×2.5 и +0.10 чистоты.'},
+  cryo:   {name:'Криогенная ванна',icon:'❄', desc:'Перегрев растёт на 50% медленнее; конденсатор даёт +0.25 чистоты.'},
+  goldrush:{name:'Золотая лихорадка',icon:'✨',desc:'Золотые капли ×2 ценности; анфлераж заряжается на 50% быстрее.'},
+  sticky: {name:'Стойкий шлейф',  icon:'🌫', desc:'Испарение всех капель на 50% медленнее (×1.5).'},
+  sublime:{name:'Сублимация',     icon:'🦋', desc:'Все капли +0.20 чистоты; перегретые теряют лишь 20% очков.'},
+  chain:  {name:'Каскад комбо',   icon:'🔗', desc:'Комбо не сбрасывается и даёт +0.15 за каплю (макс ×2.5).'},
+};
+
+/* ============ ДОСКА / СВЯЗИ ============ */
+function emptyBoard(){
+  board=Array.from({length:ROWS},()=>Array(COLS).fill(null));
+  links=new Set(); broken=new Set(); selectedCell=null; drops=[]; floats=[];
+  score=0; combo=0; overheat=0; overheatPeak=0; puritySum=0; purityCount=0;
+  noteCounts={top:0,heart:0,base:0,gold:0,accord:0}; distillTime=0;
+  undoStack=[]; redoStack=[];
+  fxWaves.forEach(w=>{ if(w.mesh){ fxGroup.remove(w.mesh); w.mesh.geometry.dispose(); w.mesh.material.dispose(); } });
+  fxWaves=[]; fxSparks=[]; fxSteam=[]; shake=0;
+  syncBoardMeshes(); syncPipeMeshes();
+}
+function inBounds(x,y){return x>=0&&y>=0&&x<COLS&&y<ROWS;}
+function portRoleAt(m,dir){ for(const p of DEF[m.type].ports){ if(ed(m,p.d)===dir) return p.role; } return null; }
+function canEmit(m,dir){const r=portRoleAt(m,dir);return r==='out'||r==='io';}
+function canAccept(m,dir){const r=portRoleAt(m,dir);return r==='in'||r==='io';}
+function rebuildLinks(){
+  links=new Set();
+  for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){
+    const m=board[y][x]; if(!m) continue;
+    for(const p of DEF[m.type].ports){
+      const d=ed(m,p.d);
+      if(!canEmit(m,d)) continue;
+      const nx=x+DIRS[d][0], ny=y+DIRS[d][1];
+      if(!inBounds(nx,ny)) continue;
+      const n=board[ny][nx]; if(!n) continue;
+      if(canAccept(n,OPP(d)) && !broken.has(`${x},${y},${d}`)) links.add(`${x},${y},${d}`);
+    }
+  }
+  syncPipeMeshes();
+}
+function linkTo(x,y,d){ return links.has(`${x},${y},${d}`) ? [x+DIRS[d][0], y+DIRS[d][1]] : null; }
+
+/* ============ КАПЛИ ============ */
+function baseDrop(type){
+  return { type,
+    value:{top:2,heart:5,base:4,gold:12,accord:0}[type]||0,
+    mult:{top:1,heart:1,base:2.2,gold:1.5,accord:3}[type]||1,
+    purity:{top:0.7,heart:0.8,base:0.9,gold:1,accord:1}[type]||0.7,
+    overheated:false, speed:1 };
+}
+function evapFor(type){
+  let t={top:3.5,heart:9,base:14,gold:22,accord:22}[type]||8;
+  if(muts.amber&&type==='base') t*=1.3;
+  if(muts.sticky) t*=1.5; return t;
+}
+function mkDrop(type,x,y,dir,extra={}){
+  const c=baseDrop(type); Object.assign(c,extra);
+  if(muts.amber&&type==='base') c.mult*=2.0;
+  if(muts.zest&&type==='top'){ c.value*=2.5; c.purity=clamp(c.purity+0.10,0,1); }
+  if(muts.goldrush&&type==='gold') c.value*=2;
+  if(muts.sublime) c.purity=clamp(c.purity+0.20,0,1);
+  const to=linkTo(x,y,dir);
+  return {type:c.type,value:c.value,mult:c.mult,purity:c.purity,overheated:c.overheated,
+    speed:c.speed, fx:x, fy:y, tx:to?to[0]:x, ty:to?to[1]:y, t:0, dir,
+    evap:evapFor(c.type), age:0, cooled:c.cooled||false, stuck:!to};
+}
+
+/* ============ ОБРАБОТКА ПРИБЫТИЯ ============ */
+function procPassthrough(m,drop,fromDir,fn){
+  const eIn=ed(m,3),eOut=ed(m,1);
+  if(fromDir!==eIn) return [];
+  if(fn){ const r=fn(drop); if(r) return r; }
+  return [{dir:eOut,drop}];
+}
+function handleArrival(m,drop,fromDir){
+  switch(m.type){
+    case 'flask': return fillFlask(m,drop);
+    case 'straight':{ const a=ed(m,1),b=ed(m,3);
+      if(fromDir===a) return [{dir:b,drop}]; if(fromDir===b) return [{dir:a,drop}]; return []; }
+    case 'elbow':{ const a=ed(m,1),b=ed(m,0);
+      if(fromDir===a) return [{dir:b,drop}]; if(fromDir===b) return [{dir:a,drop}]; return []; }
+    case 'junction':{ const eIn=ed(m,3),o1=ed(m,0),o2=ed(m,1);
+      if(fromDir===eIn){ return [{dir:m.state.toggle?o1:o2,drop}]; } return []; }
+    case 'condenser': return procPassthrough(m,drop,fromDir,d=>{
+      overheat=clamp(overheat-4,0,100); d.purity=clamp(d.purity+(muts.cryo?0.25:0.15),0,1); d.cooled=true;
+      m.state.pulse=1; addFloat(m.x,m.y,'❄ +чистота',0x7fd4ff); hiss(0.15,0.12,1200,4000); });
+    case 'burner': return procPassthrough(m,drop,fromDir,d=>{
+      d.mult+=0.6; d.speed*=1.4; d.overheated=true; overheat=clamp(overheat+6,0,100);
+      m.state.pulse=1; addFloat(m.x,m.y,'🔥 +0.6',0xff7b6b); hiss(0.25,0.2,2500,8000); });
+    case 'splitter':{ const eIn=ed(m,3),o1=ed(m,0),o2=ed(m,1);
+      if(fromDir!==eIn) return [];
+      return [{dir:o1,drop:{...drop,value:drop.value*0.6}},{dir:o2,drop:{...drop,value:drop.value*0.6}}]; }
+    case 'vat':{ const eIn=ed(m,3),eOut=ed(m,1);
+      if(fromDir!==eIn) return [];
+      m.state.buf.push(drop); addFloat(m.x,m.y,`${m.state.buf.length}/3`,0xb48cff);
+      if(m.state.buf.length>=3){
+        let v=0,p=0; m.state.buf.forEach(d=>{v+=d.value;p+=d.purity;});
+        m.state.buf=[]; m.state.pulse=1; addFloat(m.x,m.y,'Ω АККОРД ×3',0xb48cff); pluckNote(6,0.5);
+        addWave(m.x,m.y,0xb48cff);
+        return [{dir:eOut,drop:mkDrop('accord',m.x,m.y,eOut,{value:v,purity:clamp(p/3,0,1),mult:3})}];
+      }
+      return []; }
+    case 'resonator': return procPassthrough(m,drop,fromDir,d=>{
+      d.mult+=0.3; addWave(m.x,m.y,0x9b6bff);
+      drops.forEach(o=>{ if(!o.stuck && Math.hypot(o.fx-m.x,o.fy-m.y)<2.2) o.speed*=1.15; });
+      pluckNote(4,0.35); addFloat(m.x,m.y,'◎ резонанс',0x9b6bff); });
+    case 'catalyst': return procPassthrough(m,drop,fromDir,d=>{
+      m.state.n=(m.state.n||0)+1;
+      if(m.state.n%3===0){
+        const eOut=ed(m,1); addFloat(m.x,m.y,'✦ дубль',0xe8c168);
+        return [{dir:eOut,drop:d},{dir:eOut,drop:{...d,mult:d.mult+0.8,purity:clamp(d.purity+0.1,0,1)}}];
+      }
+      return null; });
+    case 'filter': return procPassthrough(m,drop,fromDir,d=>{
+      if(d.overheated||d.purity<0.5){ d.overheated=false; d.purity=1; d.mult+=0.5; addFloat(m.x,m.y,'◍ очищено',0x9a947f); hiss(0.2,0.15,3000,6000); }
+      else d.purity=clamp(d.purity+0.1,0,1); });
+    case 'siphon': return procPassthrough(m,drop,fromDir,d=>{
+      d.speed*=1.6; d.value*=1.2; d.mult+=0.2; addFloat(m.x,m.y,'∿ затянуто',0x7fd4ff); });
+    case 'prism': return procPassthrough(m,drop,fromDir,d=>{
+      if(d.type==='base'){d.type='heart';d.mult+=0.5;} else if(d.type==='heart'){d.type='top';d.mult+=0.5;}
+      d.purity=clamp(d.purity+0.1,0,1); d.mult+=0.3; addFloat(m.x,m.y,'△ преломление',0xffb347); });
+    case 'centrifuge': return procPassthrough(m,drop,fromDir,d=>{
+      if(d.overheated){d.overheated=false;d.purity=1;d.value*=2;} else d.purity=clamp(d.purity+0.2,0,1);
+      d.mult+=0.4; addFloat(m.x,m.y,'⚙ отжим',0x7fd4ff); });
+    case 'mixer':{
+      const eA=ed(m,3), eB=ed(m,1), eOut=ed(m,0);
+      if(fromDir!==eA && fromDir!==eB) return [];
+      m.state.buf=m.state.buf||[];
+      if(m.state.buf.length && m.state.buf[0].side===fromDir) m.state.buf=[];
+      m.state.buf.push({...drop, side:fromDir});
+      if(m.state.buf.length>=2){
+        const a=m.state.buf[0], b=m.state.buf[1]; m.state.buf=[];
+        const HEAVY={gold:5,accord:5,base:4,heart:3,top:2};
+        const type=(HEAVY[a.type]>=HEAVY[b.type]?a:b).type;
+        const v=a.value+b.value;
+        const p=clamp((a.purity+b.purity)/2,0,1);
+        const mult=Math.max(a.mult,b.mult)+0.8;
+        m.state.pulse=1; addFloat(m.x,m.y,'🧬 слияние',0xff8ad1); pluckNote(5,0.4); addWave(m.x,m.y,0xff8ad1);
+        return [{dir:eOut,drop:mkDrop(type,m.x,m.y,eOut,{value:v,purity:p,mult})}];
+      }
+      addFloat(m.x,m.y,`${m.state.buf.length}/2`,0xff8ad1);
+      return [];
+    }
+    case 'rotator':{
+      const eIn=ed(m,3), oA=ed(m,0), oB=ed(m,1);
+      if(fromDir!==eIn) return [];
+      m.state.mode=(m.state.mode||0)%3;
+      if(m.state.mode===1) return [{dir:oA,drop}];
+      if(m.state.mode===2) return [{dir:oB,drop}];
+      const toA=(m.state.flip=!m.state.flip);
+      return [{dir:toA?oA:oB,drop}];
+    }
+    case 'bomb':{
+      const eIn=ed(m,3);
+      if(fromDir!==eIn) return [];
+      const boom=(drop.type==='gold'||drop.type==='accord'||drop.overheated);
+      if(!boom){ addFloat(m.x,m.y,'💥 осечка',0x9a947f); hiss(0.15,0.12,1200,4000); return []; }
+      drops.forEach(o=>{ o.value*=1.5; o.overheated=false; });
+      burstFx(m.x,m.y,0xff7b6b); addWave(m.x,m.y,0xff7b6b); shake=18;
+      addFloat(m.x,m.y,'💥 ВСЕ ×1.5',0xff7b6b,1.6); hiss(0.9,0.5,400,2500);
+      return [];
+    }
+    default: return [];
+  }
+}
+function fillFlask(m,drop){
+  combo++; comboTimer=(muts.chain?99:2);
+  const purityFactor=0.3+0.7*drop.purity;
+  const comboFactor=1+(muts.chain?0.15:0.1)*Math.min(combo,10);
+  const boostFactor=boost?1.5:1;
+  let gain=drop.value*drop.mult*purityFactor*comboFactor*boostFactor;
+  if(drop.overheated) gain*=(muts.sublime?0.8:0.60);
+  gain=Math.max(1,Math.round(gain));
+  score+=gain; puritySum+=drop.purity; purityCount++;
+  noteCounts[drop.type]=(noteCounts[drop.type]||0)+1;
+  addFloat(m.x,m.y,`+${gain}`,0xffd75e,1.4);
+  pluckNote(combo,0.4+Math.min(combo*0.03,0.4));
+  m.state.pulse=1; addWave(m.x,m.y,NOTE_HEX[drop.type]||0xffd75e);
+  spawnSteam(m.x,m.y,2);
+  if(noteCounts[drop.type]%5===0) burstFx(m.x,m.y,NOTE_HEX[drop.type]||0xffd75e);
+  return [];
+}
+
+/* ============ FX ============ */
+function addFloat(cx,cy,text,color,scale=1){ floats.push({cx,cy,text,color,scale,age:0,ttl:1.1}); }
+function addWave(cx,cy,color){ fxWaves.push({cx,cy,color,age:0,ttl:0.6}); }
+function burstFx(cx,cy,color){ for(let i=0;i<22;i++){ const a=rand(0,TAU),sp=rand(1.5,4.5);
+  fxSparks.push({x:cx,y:rand(0.2,0.4),z:cy,vx:Math.cos(a)*sp,vy:rand(1.5,4),vz:Math.sin(a)*sp,age:0,ttl:rand(0.5,1.1),color}); } }
+function spawnSteam(cx,cy,n,heat=0){
+  for(let i=0;i<n;i++){
+    fxSteam.push({
+      x:cx+rand(-0.2,0.2), z:cy+rand(-0.2,0.2), y:rand(0.3,0.5),
+      age:0, ttl:rand(1.4,2.6),
+      vx:rand(-0.18,0.18), vz:rand(-0.18,0.18),
+      vy:rand(0.5,0.9)+heat*0.7,          // rise speed, boosted by heat
+      drift:rand(0,TAU), driftF:rand(0.6,1.4),
+      grow:rand(0.9,1.5)+heat*0.4,        // growth factor, boosted by heat
+      heat
+    });
+  }
+}
+let fxWaves=[], fxSparks=[], fxSteam=[];
+let sparkGeo=null, sparkPts=null;
+
+/* ============ 3D СЦЕНА ============ */
+let renderer, scene, camera, composer, bloom, raycaster, pointerNdc=new THREE.Vector2();
+let moduleGroups=new Map(), pipeGroup, dropGroup, labelGroup, fxGroup;
+let hoverMesh=null, ghost=null;
+const dropPool=[], spritePool=[], steamPool=[], glowPool=[];
+let glowTex=null;
+let templates={};
+
+function initScene(){
+  const stage=document.getElementById('stage');
+  renderer=new THREE.WebGLRenderer({antialias:true});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+  renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.2;
+  renderer.outputColorSpace=THREE.SRGBColorSpace;
+  stage.insertBefore(renderer.domElement, stage.firstChild);
+
+  scene=new THREE.Scene();
+  scene.background=new THREE.Color(0x07080c);
+  scene.fog=new THREE.Fog(0x07080c, 24, 48);
+
+  camera=new THREE.PerspectiveCamera(40, 1, 0.1, 120);
+  camera.position.set(4, 15, 17);
+  camera.lookAt(0, -0.3, 0);
+
+  // окружение (IBL) — медь и стекло блестят
+  const pmrem=new THREE.PMREMGenerator(renderer);
+  scene.environment=pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+  // свет
+  const hemi=new THREE.HemisphereLight(0x9db3d8, 0x17181f, 0.5); scene.add(hemi);
+  const key=new THREE.DirectionalLight(0xfff1e0, 1.7); key.position.set(9,15,7);
+  key.castShadow=true; key.shadow.mapSize.set(2048,2048);
+  key.shadow.camera.left=-15; key.shadow.camera.right=15; key.shadow.camera.top=13; key.shadow.camera.bottom=-13;
+  key.shadow.camera.near=1; key.shadow.camera.far=50; key.shadow.bias=-0.0004;
+  scene.add(key);
+  const warm=new THREE.PointLight(0xc8863a, 26, 44, 1.6); warm.position.set(0,6.5,0); scene.add(warm);
+  const rim=new THREE.DirectionalLight(0x7fd4ff, 0.45); rim.position.set(-9,6,-8); scene.add(rim);
+
+  // материалы
+  MATS.copper=new THREE.MeshStandardMaterial({color:0xd99752,roughness:0.22,metalness:0.9});
+  MATS.copperDark=new THREE.MeshStandardMaterial({color:0x8a5a20,roughness:0.35,metalness:0.85});
+  MATS.glass=new THREE.MeshPhysicalMaterial({color:0xe8f4fa,roughness:0.04,metalness:0,transmission:1,thickness:0.4,ior:1.45});
+  MATS.steel=new THREE.MeshStandardMaterial({color:0x4a5266,roughness:0.4,metalness:0.8});
+  MATS.wood=new THREE.MeshStandardMaterial({color:0x7a5530,roughness:0.75,metalness:0.05});
+  MATS.liquid={};
+  Object.keys(NOTE_HEX).forEach(k=>{ MATS.liquid[k]=new THREE.MeshStandardMaterial({color:NOTE_HEX[k],emissive:NOTE_HEX[k],emissiveIntensity:2.0,roughness:0.15,metalness:0}); });
+  MATS.portOut=new THREE.MeshBasicMaterial({color:0x3ee6a0});
+  MATS.portIn=new THREE.MeshBasicMaterial({color:0xffb347});
+  MATS.portIO=new THREE.MeshBasicMaterial({color:0x7fd4ff});
+
+  // стол (сланцевый, с текстурой)
+  MATS.table=new THREE.MeshStandardMaterial({map:slateTexture(),roughness:0.5,metalness:0.3});
+  const table=new THREE.Mesh(box(COLS+1.4,0.6,ROWS+1.4), MATS.table);
+  table.position.y=-0.3; table.receiveShadow=true; table.castShadow=true; scene.add(table);
+  const edge=new THREE.Mesh(box(COLS+1.6,0.12,ROWS+1.6), new THREE.MeshStandardMaterial({color:0x2c2f38,roughness:0.4,metalness:0.5}));
+  edge.position.y=0.03; edge.receiveShadow=true; scene.add(edge);
+  const glowRing=new THREE.Mesh(new THREE.RingGeometry(COLS/2+0.8, COLS/2+1.0, 64),
+    new THREE.MeshBasicMaterial({color:0xc8863a,transparent:true,opacity:0.25,side:THREE.DoubleSide}));
+  glowRing.rotation.x=-Math.PI/2; glowRing.position.y=0.001; scene.add(glowRing);
+
+  pipeGroup=new THREE.Group(); scene.add(pipeGroup);
+  dropGroup=new THREE.Group(); scene.add(dropGroup);
+  labelGroup=new THREE.Group(); scene.add(labelGroup);
+  fxGroup=new THREE.Group(); scene.add(fxGroup);
+  initSparks();
+
+  // пост-обработка (bloom)
+  composer=new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene,camera));
+  bloom=new UnrealBloomPass(new THREE.Vector2(800,600), 0.6, 0.55, 0.9);
+  composer.addPass(bloom);
+  composer.addPass(new OutputPass());
+
+  hoverMesh=new THREE.Mesh(box(CELL*0.96,0.02,CELL*0.96),
+    new THREE.MeshBasicMaterial({color:0xe8c168,transparent:true,opacity:0.35}));
+  hoverMesh.visible=false; scene.add(hoverMesh);
+
+  raycaster=new THREE.Raycaster();
+  resizeScene();
+}
+function resizeScene(){
+  const stage=document.getElementById('stage');
+  const w=stage.clientWidth||800, h=stage.clientHeight||600;
+  renderer.setSize(w,h,false);
+  camera.aspect=w/h; camera.updateProjectionMatrix();
+  if(composer){ composer.setSize(w,h); bloom.setSize(w,h); }
+}
+function slateTexture(){
+  const c=document.createElement('canvas'); c.width=c.height=512;
+  const g=c.getContext('2d');
+  g.fillStyle='#1b1f2a'; g.fillRect(0,0,512,512);
+  for(let i=0;i<2600;i++){ const v=Math.random();
+    g.fillStyle=v<0.5?'rgba(255,255,255,'+(Math.random()*0.03)+')':'rgba(0,0,0,'+(Math.random()*0.08)+')';
+    g.fillRect(Math.random()*512,Math.random()*512,1.5,1.5); }
+  g.strokeStyle='rgba(150,170,200,0.10)'; g.lineWidth=1;
+  for(let i=0;i<=512;i+=32){ g.beginPath(); g.moveTo(i,0); g.lineTo(i,512); g.stroke();
+    g.beginPath(); g.moveTo(0,i); g.lineTo(512,i); g.stroke(); }
+  const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping;
+  t.repeat.set(COLS/2, ROWS/2); t.colorSpace=THREE.SRGBColorSpace; return t;
+}
+
+/* ============ ГЕОМЕТРИИ / МАТЕРИАЛЫ ============ */
+const MATS={};
+const geoCache={};
+function G(key,fn){ if(!geoCache[key]) geoCache[key]=fn(); return geoCache[key]; }
+const sphere=(r,seg=20)=>G('s'+r,()=>new THREE.SphereGeometry(r,seg,seg));
+const cyl=(rt,rb,h,seg=20)=>G('c'+rt+rb+h,()=>new THREE.CylinderGeometry(rt,rb,h,seg));
+const box=(w,h,d)=>G('b'+w+h+d,()=>new THREE.BoxGeometry(w,h,d));
+
+function mesh(geo,mat,name){ const m=new THREE.Mesh(geo,mat); if(name)m.name=name; m.castShadow=true; m.receiveShadow=true; return m; }
+function tube(p1,p2,r,mat,name){
+  const dir=new THREE.Vector3().subVectors(p2,p1); const len=dir.length();
+  const m=new THREE.Mesh(cyl(r,r,len,12),mat);
+  m.position.copy(p1); m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());
+  if(name)m.name=name; m.castShadow=true; return m;
+}
+function PORTV(d){ return new THREE.Vector3(DIRS[d][0]*CELL*0.45, 0.13, DIRS[d][1]*CELL*0.45); }
+function makeLabel(text,colorHex){
+  const c=document.createElement('canvas'); c.width=256; c.height=60;
+  const g=c.getContext('2d'); g.font='700 23px "Segoe UI",sans-serif';
+  g.textAlign='center'; g.textBaseline='middle';
+  g.fillStyle='rgba(6,8,12,0.72)'; g.fillRect(6,5,244,50);
+  g.strokeStyle='rgba(200,134,58,0.7)'; g.lineWidth=2; g.strokeRect(6,5,244,50);
+  g.fillStyle='#'+colorHex.toString(16).padStart(6,'0');
+  g.fillText(text,128,32);
+  const tex=new THREE.CanvasTexture(c); tex.minFilter=THREE.LinearFilter;
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false}));
+  sp.scale.set(1.05,0.25,1); return sp;
+}
+function glowTexture(){
+  if(glowTex) return glowTex;
+  const c=document.createElement('canvas'); c.width=c.height=64; const g=c.getContext('2d');
+  const gr=g.createRadialGradient(32,32,0,32,32,32);
+  gr.addColorStop(0,'rgba(255,255,255,0.9)'); gr.addColorStop(0.4,'rgba(255,255,255,0.35)'); gr.addColorStop(1,'rgba(255,255,255,0)');
+  g.fillStyle=gr; g.fillRect(0,0,64,64);
+  glowTex=new THREE.CanvasTexture(c); return glowTex;
+}
+
+function buildModule(type){
+  const grp=new THREE.Group();
+  const M=MATS;
+  const d=DEF[type];
+  // --- local accent materials ---
+  const IRON=new THREE.MeshStandardMaterial({color:0x3c424e,roughness:0.5,metalness:0.7});
+  const COAL=new THREE.MeshStandardMaterial({color:0x15161a,roughness:0.95,metalness:0});
+  const CRYSTAL=new THREE.MeshStandardMaterial({color:0xc9b2ff,roughness:0.15,metalness:0.3,emissive:0x6b4fb0,emissiveIntensity:0.7});
+
+  switch(type){
+    case 'src_top': case 'src_heart': case 'src_base': {
+      const note=d.note;
+      // wooden crate (open top)
+      const crate=mesh(box(0.72,0.34,0.72),M.wood,'crate'); crate.position.y=0.17; grp.add(crate);
+      // darker inner recess
+      const inr=mesh(box(0.58,0.06,0.58),new THREE.MeshStandardMaterial({color:0x33230f,roughness:0.95,metalness:0}),'inr');
+      inr.position.y=0.345; grp.add(inr);
+      // metal corner braces
+      for(const [sx,sz] of [[1,1],[1,-1],[-1,1],[-1,-1]]){
+        const br=mesh(box(0.08,0.34,0.08),M.copperDark,'brace'); br.position.set(sx*0.36,0.17,sz*0.36); grp.add(br);
+      }
+      // metal banding
+      const band=mesh(box(0.76,0.05,0.76),M.copperDark,'band'); band.position.y=0.08; grp.add(band);
+      // glass liner bowl
+      const liner=mesh(cyl(0.26,0.17,0.1,20),M.glass,'liner'); liner.position.y=0.36; grp.add(liner);
+      // glowing raw material
+      const mat=M.liquid[note];
+      for(let i=0;i<6;i++){ const s=mesh(sphere(0.08+rand(0,0.025)),mat,'raw');
+        s.position.set(rand(-0.13,0.13),0.40+rand(0,0.06),rand(-0.13,0.13)); grp.add(s); }
+      // copper spout (toward port d=1 → +x)
+      const spout=mesh(cyl(0.06,0.06,0.44,12),M.copper,'spout');
+      spout.rotation.z=Math.PI/2; spout.position.set(0.5,0.3,0); grp.add(spout);
+      const fl=mesh(cyl(0.1,0.1,0.04,12),M.copperDark,'flange');
+      fl.rotation.z=Math.PI/2; fl.position.set(0.3,0.3,0); grp.add(fl);
+      break;
+    }
+    case 'flask': {
+      // round-bottom bulb + liquid
+      const bulb=mesh(sphere(0.34),M.glass,'body'); bulb.position.y=0.36; grp.add(bulb);
+      const liq=mesh(sphere(0.27),M.liquid.gold,'liq'); liq.position.y=0.31; grp.add(liq);
+      // tapered glass neck
+      const neck=mesh(cyl(0.07,0.1,0.34,14),M.glass,'neck'); neck.position.y=0.62; grp.add(neck);
+      const collar=mesh(cyl(0.1,0.1,0.05,14),M.copper,'collar'); collar.position.y=0.78; grp.add(collar);
+      // copper stand ring + 3 legs
+      const ring=mesh(new THREE.TorusGeometry(0.3,0.03,10,28),M.copper,'ring');
+      ring.rotation.x=Math.PI/2; ring.position.y=0.12; grp.add(ring);
+      for(let i=0;i<3;i++){ const a=i*TAU/3;
+        const leg=mesh(cyl(0.02,0.03,0.18,8),M.copperDark,'leg');
+        leg.position.set(Math.cos(a)*0.3,0.07,Math.sin(a)*0.3); grp.add(leg); }
+      // inlet tube from the west port
+      grp.add(tube(new THREE.Vector3(-0.5,0.2,0),new THREE.Vector3(-0.06,0.6,0),0.05,M.copper,'in'));
+      break;
+    }
+    case 'straight': {
+      grp.add(tube(PORTV(3),PORTV(1),0.06,M.glass,'t'));
+      grp.add(tube(PORTV(3),new THREE.Vector3(-0.1,0.13,0),0.08,M.copper,'collar'));
+      grp.add(tube(PORTV(1),new THREE.Vector3(0.1,0.13,0),0.08,M.copper,'collar'));
+      break;
+    }
+    case 'elbow': {
+      const c=new THREE.Vector3(0,0.13,0);
+      grp.add(tube(PORTV(1),c,0.06,M.glass,'t'));
+      grp.add(tube(c,PORTV(0),0.06,M.glass,'t'));
+      const joint=mesh(sphere(0.1),M.copper,'joint'); joint.position.copy(c); grp.add(joint);
+      grp.add(tube(PORTV(1),new THREE.Vector3(0.15,0.13,0),0.08,M.copper,'collar'));
+      grp.add(tube(PORTV(0),new THREE.Vector3(0,0.13,-0.15),0.08,M.copper,'collar'));
+      break;
+    }
+    case 'junction': {
+      const c=new THREE.Vector3(0,0.13,0);
+      grp.add(tube(PORTV(3),c,0.06,M.copper,'t'));
+      grp.add(tube(c,PORTV(0),0.06,M.copper,'t'));
+      grp.add(tube(c,PORTV(1),0.06,M.copper,'t'));
+      const body=mesh(sphere(0.13),M.copperDark,'body'); body.position.copy(c); grp.add(body);
+      // valve stem + hand-wheel (kept name 'valve')
+      const stem=mesh(cyl(0.03,0.03,0.26,10),M.steel,'stem'); stem.position.set(0,0.33,0); grp.add(stem);
+      const wheel=mesh(new THREE.TorusGeometry(0.14,0.03,8,20),M.copper,'valve');
+      wheel.rotation.x=Math.PI/2; wheel.position.set(0,0.46,0); grp.add(wheel);
+      for(let i=0;i<3;i++){ const a=i*TAU/3;
+        const spk=mesh(box(0.24,0.02,0.05),M.copper,'spoke');
+        spk.rotation.y=a; spk.position.set(Math.cos(a)*0.11,0.46,Math.sin(a)*0.11); grp.add(spk); }
+      break;
+    }
+    case 'condenser': {
+      // glass outer jacket + inner core
+      const jacket=mesh(cyl(0.2,0.2,0.72,18),M.glass,'jacket'); jacket.position.y=0.4; grp.add(jacket);
+      const core=mesh(cyl(0.05,0.05,0.76,12),M.glass,'core'); core.position.y=0.4; grp.add(core);
+      // copper cooling coil
+      for(let i=0;i<9;i++){ const ring=mesh(new THREE.TorusGeometry(0.13,0.025,8,24),M.copper,'coil');
+        ring.rotation.x=Math.PI/2; ring.position.y=0.12+i*0.075; grp.add(ring); }
+      // copper caps
+      const capT=mesh(cyl(0.14,0.2,0.08,18),M.copper,'cap'); capT.position.y=0.76; grp.add(capT);
+      const capB=mesh(cyl(0.2,0.14,0.08,18),M.copper,'cap'); capB.position.y=0.05; grp.add(capB);
+      grp.add(tube(PORTV(3),new THREE.Vector3(0,0.5,0),0.05,M.copper,'t'));
+      grp.add(tube(new THREE.Vector3(0,0.5,0),PORTV(1),0.05,M.copper,'t'));
+      break;
+    }
+    case 'fixative': {
+      const aura=mesh(sphere(0.95),new THREE.MeshBasicMaterial({color:0xb48cff,transparent:true,opacity:0.05,depthWrite:false}),'aura');
+      aura.position.y=0.3; grp.add(aura);
+      // faint table ring marking the aura radius
+      const ring=mesh(new THREE.TorusGeometry(0.95,0.012,8,48),new THREE.MeshBasicMaterial({color:0xb48cff,transparent:true,opacity:0.22,depthWrite:false}),'ring');
+      ring.rotation.x=Math.PI/2; ring.position.y=0.02; grp.add(ring);
+      // pedestal
+      const base=mesh(cyl(0.2,0.26,0.12,20),M.steel,'base'); base.position.y=0.07; grp.add(base);
+      const stem=mesh(cyl(0.04,0.04,0.2,10),M.copperDark,'stem'); stem.position.y=0.22; grp.add(stem);
+      // main crystal (kept name 'crystal') + satellites
+      const cr=mesh(new THREE.OctahedronGeometry(0.2),CRYSTAL,'crystal'); cr.position.y=0.44; grp.add(cr);
+      for(let i=0;i<4;i++){ const a=i*TAU/4+0.6;
+        const s=mesh(new THREE.OctahedronGeometry(0.08),CRYSTAL,'crys');
+        s.position.set(Math.cos(a)*0.16,0.3,Math.sin(a)*0.16); grp.add(s); }
+      break;
+    }
+    case 'splitter': {
+      const c=new THREE.Vector3(0,0.13,0);
+      grp.add(tube(PORTV(3),c,0.06,M.copper,'t'));
+      grp.add(tube(c,PORTV(0),0.05,M.glass,'t'));
+      grp.add(tube(c,PORTV(1),0.05,M.glass,'t'));
+      const body=mesh(sphere(0.11),M.copperDark,'body'); body.position.copy(c); grp.add(body);
+      break;
+    }
+    case 'enfleurage': {
+      const rim=mesh(box(0.76,0.05,0.76),M.copperDark,'rim'); rim.position.y=0.06; grp.add(rim);
+      const tray=mesh(box(0.7,0.06,0.7),M.copper,'tray'); tray.position.y=0.1; grp.add(tray);
+      // absorbent wax/fat layer
+      const wax=mesh(box(0.6,0.05,0.6),new THREE.MeshStandardMaterial({color:0xe8dcae,roughness:0.5,metalness:0.05}),'wax');
+      wax.position.y=0.14; grp.add(wax);
+      // scattered glowing petals
+      for(let i=0;i<7;i++){ const p=mesh(sphere(0.05),new THREE.MeshStandardMaterial({color:0xffd75e,emissive:0xffd75e,emissiveIntensity:1.2}),'petal');
+        p.position.set(rand(-0.24,0.24),0.18,rand(-0.24,0.24)); grp.add(p); }
+      const glow=mesh(sphere(0.42),new THREE.MeshBasicMaterial({color:0xffd75e,transparent:true,opacity:0.09}),'glow');
+      glow.position.y=0.3; grp.add(glow);
+      break;
+    }
+    case 'burner': {
+      const base=mesh(cyl(0.24,0.3,0.14,20),M.steel,'base'); base.position.y=0.08; grp.add(base);
+      const tank=mesh(cyl(0.2,0.2,0.2,20),M.copper,'tank'); tank.position.y=0.22; grp.add(tank);
+      const rim=mesh(cyl(0.16,0.2,0.04,20),M.copperDark,'rim'); rim.position.y=0.33; grp.add(rim);
+      const wick=mesh(cyl(0.02,0.02,0.08,8),COAL,'wick'); wick.position.y=0.4; grp.add(wick);
+      // flame (kept name 'flame') + inner blue core
+      const flame=mesh(new THREE.ConeGeometry(0.14,0.46,16),new THREE.MeshStandardMaterial({color:0xffb347,emissive:0xff7b2c,emissiveIntensity:2.4}),'flame');
+      flame.position.y=0.62; grp.add(flame);
+      const core=mesh(new THREE.ConeGeometry(0.06,0.2,12),new THREE.MeshStandardMaterial({color:0xbfe8ff,emissive:0x8fd0ff,emissiveIntensity:2.6}),'flameCore');
+      core.position.y=0.5; grp.add(core);
+      break;
+    }
+    case 'vat': {
+      const body=mesh(cyl(0.4,0.42,0.6,24),M.glass,'body'); body.position.y=0.35; grp.add(body);
+      const base=mesh(cyl(0.42,0.44,0.06,24),M.copperDark,'base'); base.position.y=0.06; grp.add(base);
+      // liquid — bottom-anchored cylinder so scale.y animation reads as fill level
+      const liqGeo=new THREE.CylinderGeometry(0.34,0.34,0.26,20); liqGeo.translate(0,0.13,0);
+      const liq=mesh(liqGeo,M.liquid.accord,'liq'); liq.position.y=0.1; grp.add(liq);
+      const band=mesh(new THREE.TorusGeometry(0.41,0.025,8,24),M.copper,'band');
+      band.rotation.x=Math.PI/2; band.position.y=0.4; grp.add(band);
+      const lid=mesh(cyl(0.42,0.4,0.06,24),M.copper,'lid'); lid.position.y=0.66; grp.add(lid);
+      const knob=mesh(sphere(0.05),M.copperDark,'knob'); knob.position.y=0.72; grp.add(knob);
+      grp.add(tube(PORTV(3),new THREE.Vector3(-0.05,0.5,0),0.05,M.copper,'t'));
+      grp.add(tube(new THREE.Vector3(0.05,0.5,0),PORTV(1),0.05,M.copper,'t'));
+      break;
+    }
+    case 'resonator': {
+      const dome=mesh(sphere(0.34,24),M.glass,'dome'); dome.scale.y=0.7; dome.position.y=0.3; grp.add(dome);
+      const base=mesh(cyl(0.32,0.36,0.08,24),M.steel,'base'); base.position.y=0.05; grp.add(base);
+      const core=mesh(new THREE.OctahedronGeometry(0.12),new THREE.MeshStandardMaterial({color:0xd9c6ff,emissive:0x9b6bff,emissiveIntensity:1.0,roughness:0.2,metalness:0.4}),'core');
+      core.position.y=0.28; grp.add(core);
+      const r1=mesh(new THREE.TorusGeometry(0.24,0.02,8,28),M.copper,'ring'); r1.rotation.x=Math.PI/2; r1.position.y=0.3; grp.add(r1);
+      const r2=mesh(new THREE.TorusGeometry(0.32,0.018,8,28),M.copper,'ring'); r2.rotation.z=Math.PI/2.2; r2.position.y=0.32; grp.add(r2);
+      break;
+    }
+    case 'catalyst': {
+      const disc=mesh(cyl(0.3,0.3,0.08,32),M.steel,'disc'); disc.position.y=0.18; grp.add(disc);
+      const rim=mesh(cyl(0.31,0.31,0.04,32),M.copper,'rim'); rim.position.y=0.22; grp.add(rim);
+      // platinum honeycomb top
+      const honey=mesh(cyl(0.26,0.26,0.03,32),new THREE.MeshStandardMaterial({color:0xcfd6e4,roughness:0.25,metalness:1.0}),'honey');
+      honey.position.y=0.25; grp.add(honey);
+      const gem=mesh(sphere(0.1),new THREE.MeshStandardMaterial({color:0xfff2cf,emissive:0xc8863a,emissiveIntensity:1.2,metalness:0.9,roughness:0.1}),'gem');
+      gem.position.y=0.31; grp.add(gem);
+      break;
+    }
+    case 'filter': {
+      const body=mesh(cyl(0.28,0.28,0.5,24),IRON,'body'); body.position.y=0.3; grp.add(body);
+      // glass viewing window + charcoal fill
+      const win=mesh(box(0.42,0.3,0.06),M.glass,'window'); win.position.y=0.3; grp.add(win);
+      const coal=mesh(box(0.36,0.24,0.05),COAL,'coal'); coal.position.y=0.3; grp.add(coal);
+      const lid=mesh(cyl(0.3,0.28,0.06,24),M.steel,'lid'); lid.position.y=0.56; grp.add(lid);
+      const base=mesh(cyl(0.28,0.3,0.06,24),M.steel,'base'); base.position.y=0.04; grp.add(base);
+      for(let i=0;i<2;i++){ const b=mesh(new THREE.TorusGeometry(0.29,0.02,8,24),M.copper,'band');
+        b.rotation.x=Math.PI/2; b.position.y=0.18+i*0.22; grp.add(b); }
+      break;
+    }
+    case 'siphon': {
+      const pts=[new THREE.Vector3(-0.4,0.15,0),new THREE.Vector3(0.05,0.62,0),new THREE.Vector3(0.4,0.22,0)];
+      const curve=new THREE.CatmullRomCurve3(pts);
+      grp.add(mesh(new THREE.TubeGeometry(curve,20,0.045,10,false),M.glass,'siphon'));
+      grp.add(tube(PORTV(3),new THREE.Vector3(-0.36,0.16,0),0.06,M.copper,'collar'));
+      grp.add(tube(PORTV(1),new THREE.Vector3(0.36,0.23,0),0.06,M.copper,'collar'));
+      const bulb=mesh(sphere(0.14),M.glass,'bulb'); bulb.position.set(0.05,0.62,0); grp.add(bulb);
+      const gauge=mesh(cyl(0.07,0.07,0.02,16),M.copperDark,'gauge'); gauge.position.set(0.11,0.68,0); grp.add(gauge);
+      break;
+    }
+    case 'prism': {
+      const base=mesh(cyl(0.18,0.24,0.08,20),M.copperDark,'base'); base.position.y=0.05; grp.add(base);
+      const prism=mesh(new THREE.ConeGeometry(0.3,0.5,3,1),new THREE.MeshPhysicalMaterial({color:0xffffff,roughness:0.02,metalness:0,transmission:1,thickness:0.3,ior:1.6,emissive:0x9b6bff,emissiveIntensity:0.5}),'prism');
+      prism.rotation.y=Math.PI/6; prism.position.y=0.3; grp.add(prism);
+      const glow=mesh(sphere(0.3),new THREE.MeshBasicMaterial({color:0x9b6bff,transparent:true,opacity:0.08,depthWrite:false}),'glow');
+      glow.position.y=0.3; grp.add(glow);
+      break;
+    }
+    case 'centrifuge': {
+      const body=mesh(cyl(0.3,0.36,0.42,24),M.steel,'body'); body.position.y=0.24; grp.add(body);
+      const rim=mesh(new THREE.TorusGeometry(0.3,0.03,8,24),M.copper,'rim'); rim.rotation.x=Math.PI/2; rim.position.y=0.45; grp.add(rim);
+      const lid=mesh(cyl(0.3,0.3,0.04,24),M.copperDark,'lid'); lid.position.y=0.47; grp.add(lid);
+      // spinning rotor (kept name 'rotor')
+      const rotor=new THREE.Group(); rotor.name='rotor'; rotor.position.y=0.42;
+      const hub=mesh(cyl(0.1,0.12,0.06,16),M.copper,'hub'); rotor.add(hub);
+      for(let i=0;i<4;i++){
+        const a=i*Math.PI/2;
+        const arm=mesh(box(0.4,0.03,0.07),M.copper,'arm');
+        arm.position.x=Math.cos(a)*0.2; arm.position.z=Math.sin(a)*0.2; arm.rotation.y=a; rotor.add(arm);
+        const bucket=mesh(cyl(0.05,0.06,0.2,10),M.glass,'bucket');
+        bucket.position.x=Math.cos(a)*0.36; bucket.position.z=Math.sin(a)*0.36;
+        bucket.rotation.z=Math.PI/2; bucket.rotation.y=-a; rotor.add(bucket);
+      }
+      grp.add(rotor);
+      break;
+    }
+    case 'mixer': {
+      const c=new THREE.Vector3(0,0.2,0);
+      grp.add(tube(PORTV(3),c,0.05,M.copper,'t'));
+      grp.add(tube(PORTV(1),c,0.05,M.copper,'t'));
+      grp.add(tube(c,PORTV(0),0.05,M.copper,'t'));
+      const body=mesh(sphere(0.22,18,18),M.glass,'body'); body.position.copy(c); grp.add(body);
+      const liquid=mesh(sphere(0.14,14,14),new THREE.MeshBasicMaterial({color:0xff8ad1,transparent:true,opacity:0.55}),'liquid');
+      liquid.position.copy(c); grp.add(liquid);
+      const cap=mesh(cyl(0.08,0.12,0.06,14),M.copper,'cap'); cap.position.y=0.4; grp.add(cap);
+      break;
+    }
+    case 'rotator': {
+      const c=new THREE.Vector3(0,0.15,0);
+      grp.add(tube(PORTV(3),c,0.05,M.copper,'t'));
+      grp.add(tube(c,PORTV(0),0.05,M.copper,'t'));
+      grp.add(tube(c,PORTV(1),0.05,M.copper,'t'));
+      const body=mesh(cyl(0.16,0.16,0.1,20),M.steel,'body'); body.position.copy(c); grp.add(body);
+      const rot=mesh(cyl(0.1,0.1,0.04,12),M.copper,'rotor'); rot.position.y=0.25; grp.add(rot);
+      const arrow=mesh(new THREE.ConeGeometry(0.06,0.16,8),new THREE.MeshBasicMaterial({color:0x7fd4ff}),'arrow');
+      arrow.rotation.x=Math.PI/2; arrow.position.y=0.28; grp.add(arrow);
+      break;
+    }
+    case 'bomb': {
+      grp.add(tube(PORTV(3),new THREE.Vector3(0,0.15,0),0.05,M.copper,'t'));
+      const body=mesh(sphere(0.22,18,18),M.steel,'body'); body.position.y=0.3; grp.add(body);
+      const band=mesh(new THREE.TorusGeometry(0.22,0.03,8,20),M.copper,'band'); band.position.y=0.3; grp.add(band);
+      const cap=mesh(cyl(0.05,0.07,0.08,10),M.copper,'cap'); cap.position.y=0.55; grp.add(cap);
+      break;
+    }
+  }
+  // маркеры портов (цветные точки: выход/вход/двусторонний)
+  DEF[type].ports.forEach(p=>{
+    const roleMat=p.role==='out'?M.portOut:(p.role==='in'?M.portIn:M.portIO);
+    const dot=mesh(sphere(0.05,10,10),roleMat,'port');
+    dot.position.copy(PORTV(p.d)); grp.add(dot);
+  });
+  // подпись
+  const sp=makeLabel(d.short||d.name, d.color||0xe8c168);
+  sp.position.y=1.08; grp.add(sp);
+  grp.traverse(o=>{ if(o.isMesh) o.userData.pickType='module'; });
+  return grp;
+}
+function templateOf(type){ if(!templates[type]) templates[type]=buildModule(type); return templates[type]; }
+
+/* ============ СИНХРОНИЗАЦИЯ МОДУЛЕЙ ============ */
+function moduleKey(x,y){ return `${x},${y}`; }
+function syncBoardMeshes(){
+  for(const [key,grp] of moduleGroups){
+    const [x,y]=key.split(',').map(Number);
+    if(!board[y][x]){ scene.remove(grp); moduleGroups.delete(key); }
+  }
+  for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){
+    const m=board[y][x]; const key=moduleKey(x,y);
+    if(m && !moduleGroups.has(key)){
+      const grp=templateOf(m.type).clone();
+      grp.position.set(GX(x),0,GZ(y));
+      grp.rotation.y=-m.rot*Math.PI/2;
+      grp.userData={pickType:'module',cell:{x,y}};
+      grp.traverse(o=>{ if(o.isMesh){ o.userData.cell={x,y}; o.userData.pickType='module'; } });
+      scene.add(grp); moduleGroups.set(key,grp);
+    } else if(m && moduleGroups.has(key)){
+      moduleGroups.get(key).rotation.y=-m.rot*Math.PI/2;
+    }
+  }
+}
+function syncPipeMeshes(){
+  pipeGroup.clear();
+  for(const key of links){
+    const [x,y,d]=key.split(',').map(Number);
+    const [nx,ny]=[x+DIRS[d][0],y+DIRS[d][1]];
+    const a=new THREE.Vector3(GX(x),0.13,GZ(y)), b=new THREE.Vector3(GX(nx),0.13,GZ(ny));
+    const t=tube(a,b,0.04,MATS.glass,'pipe');
+    t.userData={pickType:'pipe',key:`${x},${y},${d}`};
+    pipeGroup.add(t);
+  }
+}
+
+/* ============ ДРОПЫ / FX (пулы) ============ */
+function makeDropMesh(){
+  const m=new THREE.Mesh(sphere(0.1,14,14),new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xffffff,emissiveIntensity:1.8,roughness:0.2}));
+  m.visible=false; dropGroup.add(m);
+  const g=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTexture(),transparent:true,opacity:0.6,depthWrite:false,blending:THREE.AdditiveBlending}));
+  g.scale.set(0.5,0.5,1); g.visible=false; dropGroup.add(g);
+  m.userData.glow=g;
+  // ---- trail ring buffer (pooled additive sprites) ----
+  const TRAIL_N=6, trail=[];
+  for(let i=0;i<TRAIL_N;i++){
+    const s=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTexture(),transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));
+    s.scale.set(0.28,0.28,1); s.visible=false; dropGroup.add(s);
+    trail.push({s,age:999});
+  }
+  m.userData.trail=trail; m.userData.trailIdx=0; m.userData.trailLife=0.28;
+  return m;
+}
+function syncDrops(dt){
+  while(dropPool.length<drops.length) dropPool.push(makeDropMesh());
+  for(let i=0;i<dropPool.length;i++){
+    const m=dropPool[i], d=drops[i];
+    if(!d){ m.visible=false; m.userData.glow.visible=false; hideDropTrail(m); continue; }
+    m.visible=true;
+    let x,z;
+    if(d.stuck){ x=GX(d.fx); z=GZ(d.fy); }
+    else { x=lerp(GX(d.fx),GX(d.tx),d.t); z=lerp(GZ(d.fy),GZ(d.ty),d.t); }
+    const bob=Math.sin((d.age||0)*7)*0.03;
+    m.position.set(x,0.19+bob,z);
+    const c=d.stuck?new THREE.Color(0xff4444):new THREE.Color(NOTE_HEX[d.type]||0xffffff);
+    m.material.emissive.copy(c); m.material.color.copy(c);
+    const s=d.stuck?(1.25+Math.sin((d.age||0)*12)*0.2):(d.type==='gold'?1.25:1.0); m.scale.setScalar(s);
+    const g=m.userData.glow; g.visible=true; g.position.copy(m.position); g.scale.set(0.5*s,0.5*s,1);
+    g.material.color.copy(c);
+    updateDropTrail(m,c,!d.stuck,dt);
+  }
+}
+function makeFloatSprite(){
+  const c=document.createElement('canvas'); c.width=256; c.height=96;
+  const ctx=c.getContext('2d');
+  const tex=new THREE.CanvasTexture(c); tex.minFilter=THREE.LinearFilter;
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false}));
+  sp.scale.set(0.9,0.34,1);
+  sp.userData={canvas:c,ctx,tex,text:null,color:null};
+  return sp;
+}
+function drawFloatSprite(sp,text,colorHex){
+  const u=sp.userData;
+  if(u.text===text && u.color===colorHex) return;
+  u.text=text; u.color=colorHex;
+  const g=u.ctx; g.clearRect(0,0,256,96);
+  g.font='700 44px "Segoe UI",sans-serif'; g.textAlign='center'; g.textBaseline='middle';
+  g.shadowColor='rgba(0,0,0,0.9)'; g.shadowBlur=6;
+  g.fillStyle='#'+colorHex.toString(16).padStart(6,'0');
+  g.fillText(text,128,48);
+  u.tex.needsUpdate=true;
+}
+function makeSteamSprite(){
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTexture(),transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));
+  sp.userData={}; return sp;
+}
+function initSparks(){
+  sparkGeo=new THREE.BufferGeometry();
+  sparkGeo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(256*3),3));
+  sparkGeo.setAttribute('color',new THREE.BufferAttribute(new Float32Array(256*3),3));
+  const m=new THREE.PointsMaterial({size:0.09,vertexColors:true,transparent:true,opacity:0.95,depthWrite:false,blending:THREE.AdditiveBlending,map:glowTexture()});
+  sparkPts=new THREE.Points(sparkGeo,m); sparkPts.frustumCulled=false; fxGroup.add(sparkPts);
+}
+function syncSparks(){
+  if(!sparkGeo) return;
+  const pos=sparkGeo.attributes.position.array, col=sparkGeo.attributes.color.array;
+  for(let i=0;i<256;i++){
+    const s=fxSparks[i];
+    if(s){ pos[i*3]=GX(s.x); pos[i*3+1]=s.y; pos[i*3+2]=GZ(s.z);
+      const c=new THREE.Color(s.color); col[i*3]=c.r; col[i*3+1]=c.g; col[i*3+2]=c.b; }
+    else { pos[i*3]=0; pos[i*3+1]=-10; pos[i*3+2]=0; col[i*3]=0; col[i*3+1]=0; col[i*3+2]=0; }
+  }
+  sparkGeo.attributes.position.needsUpdate=true; sparkGeo.attributes.color.needsUpdate=true;
+  sparkGeo.setDrawRange(0,Math.min(fxSparks.length,256));
+}
+function syncFx(dt){
+  while(spritePool.length<floats.length){ spritePool.push(makeFloatSprite()); fxGroup.add(spritePool[spritePool.length-1]); }
+  for(let i=0;i<spritePool.length;i++){
+    const sp=spritePool[i], f=floats[i];
+    if(!f){ sp.visible=false; continue; }
+    sp.visible=true;
+    sp.position.set(GX(f.cx),0.5+f.age*0.9,GZ(f.cy));
+    drawFloatSprite(sp,f.text,f.color);
+    sp.material.opacity=1-f.age/f.ttl;
+    sp.scale.set(0.9*f.scale,0.34*f.scale,1);
+  }
+  // ---- billowing steam ----
+  while(steamPool.length<fxSteam.length){ steamPool.push(makeSteamSprite()); fxGroup.add(steamPool[steamPool.length-1]); }
+  const steamVis=(boost?1.5:1)*(overheat>70?1.6:1);
+  for(let i=0;i<steamPool.length;i++){
+    const sp=steamPool[i], s=fxSteam[i];
+    if(!s){ sp.visible=false; continue; }
+    sp.visible=true;
+    const k=s.age/s.ttl;
+    sp.position.set(GX(s.x),s.y,GZ(s.z));
+    sp.material.opacity=0.3*(1-k)*steamVis*(0.7+s.heat*0.6);
+    const sc=(0.4+k*0.9)*s.grow;
+    sp.scale.set(sc,sc,1);
+    sp.material.color.set(overheat>70?0xffb088:0x9fd4e8);
+  }
+  for(const w of fxWaves){ const r=lerp(0.1,1.6,w.age/w.ttl);
+    if(!w.mesh){ w.mesh=new THREE.Mesh(new THREE.RingGeometry(1.0,1.05,32),new THREE.MeshBasicMaterial({color:w.color,transparent:true,opacity:0.7,side:THREE.DoubleSide}));
+      w.mesh.rotation.x=-Math.PI/2; w.mesh.position.set(GX(w.cx),0.02,GZ(w.cy)); fxGroup.add(w.mesh); }
+    w.mesh.scale.setScalar(r); w.mesh.material.opacity=(1-w.age/w.ttl)*0.7; }
+}
+function updateFx(dt){
+  floats.forEach(f=>f.age+=dt); floats=floats.filter(f=>f.age<f.ttl);
+  fxWaves.forEach(w=>w.age+=dt);
+  const deadWaves=fxWaves.filter(w=>w.age>=w.ttl);
+  deadWaves.forEach(w=>{ if(w.mesh){ fxGroup.remove(w.mesh); w.mesh.geometry.dispose(); w.mesh.material.dispose(); } });
+  fxWaves=fxWaves.filter(w=>w.age<w.ttl);
+  fxSparks.forEach(s=>{ s.age+=dt; s.vy-=3*dt; s.x+=s.vx*dt; s.y+=s.vy*dt; s.z+=s.vz*dt; });
+  fxSparks=fxSparks.filter(s=>s.age<s.ttl);
+  // ---- billowing steam: rise + sinusoidal drift ----
+  fxSteam.forEach(s=>{ s.age+=dt; s.y+=s.vy*dt;
+    s.x+=(s.vx+Math.sin(s.age*s.driftF+s.drift)*0.15)*dt;
+    s.z+=(s.vz+Math.cos(s.age*s.driftF+s.drift)*0.15)*dt; });
+  fxSteam=fxSteam.filter(s=>s.age<s.ttl);
+  shake=Math.max(0,shake-dt*40);
+}
+
+let vignetteEl=null, vignetteFlash=0;
+function initVignette(){
+  vignetteEl=document.createElement('div');
+  vignetteEl.style.cssText='position:absolute;inset:0;pointer-events:none;z-index:3;opacity:0;'+
+    'background:radial-gradient(ellipse at center, rgba(255,60,40,0) 38%, rgba(255,60,40,0.6) 100%);';
+  document.getElementById('stage').appendChild(vignetteEl);
+}
+function flashVignette(strength=1){ vignetteFlash=Math.min(1,vignetteFlash+strength); }
+function updateVignette(dt){
+  if(!vignetteEl) return;
+  const ambient=overheat>70?clamp((overheat-70)/30,0,1):0;  // red creeps in as we overheat
+  vignetteFlash=Math.max(ambient, vignetteFlash-dt*2.0);
+  vignetteEl.style.opacity=vignetteFlash.toFixed(3);
+}
+function hideDropTrail(m){
+  const tr=m.userData.trail; if(!tr) return;
+  for(const t of tr){ t.s.visible=false; t.age=999; }
+}
+function updateDropTrail(m,color,moving,dt){
+  const tr=m.userData.trail; if(!tr) return;
+  const LIFE=m.userData.trailLife;
+  for(const t of tr){
+    if(t.age<LIFE){
+      t.age+=dt;
+      const k=t.age/LIFE;
+      t.s.material.opacity=0.5*(1-k);
+      t.s.scale.setScalar(0.28*(1+k*0.7));
+    } else t.s.visible=false;
+  }
+  if(moving && dt>0){
+    const t=tr[m.userData.trailIdx];
+    t.s.visible=true; t.s.position.copy(m.position); t.s.material.color.copy(color);
+    t.age=0; t.s.material.opacity=0.5;
+    m.userData.trailIdx=(m.userData.trailIdx+1)%tr.length;
+  }
+}
+function ambientSteam(dt){
+  if(phase!=='distill') return;
+  const rate=(boost?3.2:0.8)+(overheat>70?2.0:0);
+  forEachModule(m=>{
+    if(m.type==='burner' && Math.random()<dt*rate) spawnSteam(m.x,m.y,1,overheat/100);
+  });
+}
+function comboPop(m){
+  if(combo>0 && combo%5===0 && combo!==m.state.lastPop){
+    m.state.lastPop=combo;
+    const big=Math.min(combo,25)/5;
+    for(let i=0;i<3;i++) burstFx(m.x,m.y,[0xffd75e,0x7fd4ff,0xb48cff][i%3]);
+    addWave(m.x,m.y,0xffd75e);
+    shake=Math.min(20,6+big*2);
+    flashVignette(0.5);
+    addFloat(m.x,m.y,`КОМБО ×${combo}`,0xffd75e,1.6+big*0.2);
+    pluckNote(Math.min(combo,9),0.6);
+  }
+}
+function updateFlaskVisuals(m){
+  const grp=moduleGroups.get(`${m.x},${m.y}`); if(!grp) return;
+  const liq=grp.getObjectByName('liq');
+  const now=performance.now();
+  if(liq){
+    const fill=clamp(score/ORDERS[orderIdx].quota,0,1);
+    liq.scale.y=0.45+fill*0.75;               // liquid level rises with score
+    liq.position.y=0.28+fill*0.2;             // centre follows the rising level
+    liq.material.emissiveIntensity=1.4+fill*1.8+Math.sin(now*0.005)*0.35*fill; // glow pulse
+  }
+  comboPop(m);                                 // ITEM 5: combo milestone pop
+  // final "salute" burst when full order quota is reached
+  if(!m.state.saluted && score>=ORDERS[orderIdx].quota){
+    m.state.saluted=true;
+    burstFx(m.x,m.y,0xffd75e); burstFx(m.x,m.y,0xb48cff); burstFx(m.x,m.y,0x7fd4ff);
+    addWave(m.x,m.y,0xffd75e);
+    shake=12; flashVignette(0.6);
+    chime(); addFloat(m.x,m.y,'КВОТА ВЫПОЛНЕНА',0xffd75e,2.0);
+  }
+}
+
+/* ============ ПЕРЕГОНКА ============ */
+function forEachModule(fn){ for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){ if(board[y][x]) fn(board[y][x]); } }
+function countModules(type){ let n=0; forEachModule(m=>{ if(m.type===type) n++; }); return n; }
+function burst(){
+  shake=18; flashVignette(1); const loss=Math.round(score*0.2); score=Math.max(0,score-loss); overheat=32;
+  addFloat(COLS/2,ROWS/2,`ВЫБРОС ПАРА −${loss}`,0xff7b6b,1.8);
+  for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++) spawnSteam(x,y,1);
+  hiss(0.9,0.5,400,2500); burstSound();
+}
+function updateDistill(dt){
+  distillTime+=dt;
+  overheatPeak=Math.max(overheatPeak,overheat);
+  const boostMult=boost?1.7:1;
+  const burners=countModules('burner'), conds=countModules('condenser');
+  if(boost) overheat+=(16+burners*5)*(muts.cryo?0.5:1)*dt;
+  else overheat-=(2.2+conds*0.6)*dt;
+  if(burners>0&&!boost) overheat+=burners*1.1*dt;
+  overheat=clamp(overheat,0,100);
+  if(combo>0&&!muts.chain){ comboTimer-=dt; if(comboTimer<=0) combo=0; }
+
+  let burnerSteam=0;
+  forEachModule(m=>{
+    if(m.type.startsWith('src_')){
+      m.state.t=(m.state.t||0)+dt*boostMult;
+      const interval={top:1.1,heart:1.7,base:2.6}[DEF[m.type].note]||1.5;
+      if(m.state.t>=interval){
+        m.state.t=0; const d=ed(m,1);
+        const drop=mkDrop(DEF[m.type].note,m.x,m.y,d);
+        if(!drop.stuck){ drops.push(drop); pluckNote(1,0.12); }
+        m.state.pulse=1;
+      }
+    }
+    if(m.type==='enfleurage'){
+      drops.forEach(o=>{ if(!o.stuck && Math.hypot(o.fx-m.x,o.fy-m.y)<2.4){ m.state.ch=(m.state.ch||0)+dt*(muts.goldrush?3:2); } });
+      m.state.ch=m.state.ch||0;
+      if(m.state.ch>=7){ m.state.ch=0; const d=ed(m,1);
+        const drop=mkDrop('gold',m.x,m.y,d); if(!drop.stuck) drops.push(drop);
+        addFloat(m.x,m.y,'☾ золотая капля',0xffd75e); pluckNote(5,0.4); addWave(m.x,m.y,0xffd75e); }
+    }
+    if(m.type==='burner'){ burnerSteam++; if(burnerSteam%2===0 && Math.random()<dt*3) spawnSteam(m.x,m.y,1); }
+  });
+
+  ambientSteam(dt);
+  if(overheat>=100) burst();
+
+  const speedBase=(muts.torrent?1.5:1)*2.3*boostMult;
+  const fixCells=[]; forEachModule(m=>{ if(m.type==='fixative') fixCells.push([m.x,m.y]); });
+  const isFixed=(ox,oy)=>{ for(const [a,b] of fixCells) if(Math.hypot(ox-a,oy-b)<=1.5) return true; return false; };
+
+  const next=[];
+  for(const drop of drops){
+    drop.age+=dt;
+    if(!isFixed(drop.fx,drop.fy) && !drop.cooled){
+      drop.evap-=dt;
+      if(drop.evap<=0){ addFloat(drop.fx,drop.fy,'испарилось',0x9a947f,0.8); continue; }
+    }
+    if(drop.stuck){ drop.evap-=dt*0.5; if(drop.evap<=0) continue; }
+    else{
+      drop.t+=dt*speedBase*drop.speed;
+      if(drop.t>=1){
+        const m=board[drop.ty][drop.tx]; const fromDir=OPP(drop.dir);
+        if(m){ const outs=handleArrival(m,drop,fromDir);
+          for(const o of outs){ const to=linkTo(drop.tx,drop.ty,o.dir);
+            const nd={...o.drop,fx:drop.tx,fy:drop.ty};
+            if(to){ nd.tx=to[0]; nd.ty=to[1]; nd.t=0; nd.dir=o.dir; nd.stuck=false; nd.evap=o.drop.evap!==undefined?o.drop.evap:nd.evap; next.push(nd); } }
+        }
+        continue;
+      }
+    }
+    next.push(drop);
+  }
+  drops=next;
+  updateHeatUI();
+}
+
+/* ============ РАЗМЕЩЕНИЕ / ОТМЕНА ============ */
+function snapshot(){ return {board:board.map(r=>r.map(c=>c?{type:c.type,x:c.x,y:c.y,rot:c.rot,state:JSON.parse(JSON.stringify(c.state))}:null)), owned:{...owned}, broken:[...broken]}; }
+function pushUndo(){ undoStack.push(snapshot()); if(undoStack.length>60) undoStack.shift(); redoStack=[]; }
+function restore(s){ board=s.board; owned={...s.owned}; broken=new Set(s.broken||[]); selectedCell=null; rebuildLinks(); syncBoardMeshes(); updatePalette(); }
+function undo(){ if(!undoStack.length){ toast('Нечего отменять'); return; } redoStack.push(snapshot()); restore(undoStack.pop()); }
+function redo(){ if(!redoStack.length){ toast('Нечего возвращать'); return; } undoStack.push(snapshot()); restore(redoStack.pop()); }
+function canPlace(type,x,y){
+  if(board[y][x]) return false;
+  if(type==='flask' && countModules('flask')>=1) return false;
+  if(type.startsWith('src_')){ let n=0; forEachModule(m=>{ if(m.type.startsWith('src_')) n++; }); if(n>=3) return false; }
+  if(owned[type]!==undefined && owned[type]<=0) return false;
+  return true;
+}
+function canPlaceReason(type,x,y){
+  if(board[y][x]) return 'клетка занята';
+  if(type==='flask' && countModules('flask')>=1) return 'флакон уже есть';
+  if(type.startsWith('src_')){ let n=0; forEachModule(m=>{ if(m.type.startsWith('src_')) n++; }); if(n>=3) return 'макс. 3 ящика сырья'; }
+  if(owned[type]!==undefined && owned[type]<=0) return 'нет в наличии';
+  return '';
+}
+function clearBrokenAt(x,y){
+  for(const k of [...broken]){
+    const [bx,by,bd]=k.split(',').map(Number);
+    const ax=bx+DIRS[bd][0], ay=by+DIRS[bd][1];
+    if((bx===x&&by===y)||(ax===x&&ay===y)) broken.delete(k);
+  }
+}
+function placeModule(type,x,y){
+  if(!canPlace(type,x,y)) return false;
+  pushUndo();
+  const m={type,x,y,rot:paletteRot,state:{}};
+  if(type==='junction') m.state.toggle=false;
+  if(type==='vat') m.state.buf=[];
+  if(type==='enfleurage') m.state.ch=0;
+  if(type==='catalyst') m.state.n=0;
+  if(type.startsWith('src_')) m.state.t=0;
+  if(type==='flask') m.state.pulse=0;
+  board[y][x]=m;
+  clearBrokenAt(x,y);
+  if(owned[type]!==undefined && isFinite(owned[type])) owned[type]--;
+  rebuildLinks(); syncBoardMeshes(); return true;
+}
+function removeModule(x,y){
+  const m=board[y][x]; if(!m) return;
+  pushUndo();
+  if(isFinite(owned[m.type])) owned[m.type]++;
+  board[y][x]=null;
+  clearBrokenAt(x,y);
+  if(selectedCell&&selectedCell.x===x&&selectedCell.y===y) selectedCell=null;
+  rebuildLinks(); syncBoardMeshes();
+}
+function rotateModule(x,y){
+  const m=board[y][x]; if(!m) return;
+  pushUndo();
+  m.rot=(m.rot+1)%4; clearBrokenAt(x,y); rebuildLinks(); syncBoardMeshes();
+}
+function rotateSelected(){
+  if(hoverCell && board[hoverCell.y][hoverCell.x] && phase==='build'){ rotateModule(hoverCell.x,hoverCell.y); }
+  else if(selectedCell){ const m=board[selectedCell.y][selectedCell.x]; if(m) rotateModule(selectedCell.x,selectedCell.y); }
+  else if(selectedPalette){ paletteRot=(paletteRot+1)%4; }
+}
+function pickInfo(obj){ let o=obj; while(o){ if(o.userData&&o.userData.pickType) return o.userData; o=o.parent; } return null; }
+
+function updateGhost(){
+  if(!ghost) return;
+  const show=(phase==='build' && selectedPalette && hoverCell);
+  if(show){
+    const valid=canPlace(selectedPalette,hoverCell.x,hoverCell.y);
+    const reason=valid?'':canPlaceReason(selectedPalette,hoverCell.x,hoverCell.y);
+    if(ghost.userData.type!==selectedPalette || ghost.userData.valid!==valid){
+      scene.remove(ghost);
+      ghost=templateOf(selectedPalette).clone();
+      ghost.userData.type=selectedPalette;
+      ghost.userData.valid=valid;
+      setGhostMaterial(ghost, valid);
+      scene.add(ghost);
+    }
+    ghost.visible=true;
+    ghost.position.set(GX(hoverCell.x),0,GZ(hoverCell.y));
+    ghost.rotation.y=-paletteRot*Math.PI/2;
+    const hint=document.getElementById('hint');
+    if(reason) hint.textContent='✖ '+reason; else hint.textContent=DEF[selectedPalette].name;
+  } else ghost.visible=false;
+}
+function setGhostMaterial(o,valid){
+  const col=valid?0x66ff99:0xff5555;
+  o.traverse(c=>{ if(c.isMesh && c.material){
+    c.material=c.material.clone(); c.material.transparent=true; c.material.opacity=0.4; c.material.depthWrite=false;
+    if(c.material.color) c.material.color.set(col);
+    if(c.material.emissive) c.material.emissive.set(col);
+  } });
+}
+
+/* ============ ВВОД ============ */
+function updatePointer(e){
+  const r=renderer.domElement.getBoundingClientRect();
+  pointerNdc.x=((e.clientX-r.left)/r.width)*2-1;
+  pointerNdc.y=-((e.clientY-r.top)/r.height)*2+1;
+}
+function cellFromPointer(){
+  raycaster.setFromCamera(pointerNdc,camera);
+  const plane=new THREE.Plane(new THREE.Vector3(0,1,0),0);
+  const target=new THREE.Vector3();
+  const hit=raycaster.ray.intersectPlane(plane,target);
+  if(!hit) return null;
+  const x=Math.round(target.x/CELL+(COLS-1)/2);
+  const y=Math.round(target.z/CELL+(ROWS-1)/2);
+  if(!inBounds(x,y)) return null;
+  return {x,y};
+}
+function pickFromPointer(){
+  raycaster.setFromCamera(pointerNdc,camera);
+  const objs=[]; moduleGroups.forEach(g=>objs.push(g)); pipeGroup.children.forEach(c=>objs.push(c));
+  const hits=raycaster.intersectObjects(objs,true);
+  return hits.length?pickInfo(hits[0].object):null;
+}
+
+function onClick(e){
+  initAudio();
+  updatePointer(e);
+  const info=pickFromPointer();
+  if(phase==='distill'){
+    if(info&&info.pickType==='module'&&info.cell){
+      const m=board[info.cell.y][info.cell.x];
+      if(m&&m.type==='junction'){ m.state.toggle=!m.state.toggle; pluckNote(3,0.3); }
+      if(m&&m.type==='rotator'){ m.state.mode=((m.state.mode||0)+1)%3; addFloat(m.x,m.y,['авто','A','B'][m.state.mode],0x7fd4ff); pluckNote(3,0.3); }
+    }
+    return;
+  }
+  if(eraseMode){
+    const c=info&&info.cell?info.cell:cellFromPointer();
+    if(c) removeModule(c.x,c.y);
+    return;
+  }
+  if(info&&info.pickType==='pipe'){
+    pushUndo();
+    if(broken.has(info.key)) broken.delete(info.key); else broken.add(info.key);
+    rebuildLinks(); return;
+  }
+  if(info&&info.pickType==='module'&&info.cell){
+    selectedCell=info.cell; return;
+  }
+  const c=cellFromPointer();
+  if(!c) return;
+  if(selectedPalette){
+    if(!placeModule(selectedPalette,c.x,c.y)) toast('Нельзя разместить здесь');
+    return;
+  }
+  const m=board[c.y][c.x];
+  if(m) selectedCell={x:c.x,y:c.y}; else selectedCell=null;
+}
+function onContext(e){
+  e.preventDefault(); initAudio(); updatePointer(e);
+  const info=pickFromPointer();
+  if(info&&info.pickType==='module'&&info.cell && phase==='build'){
+    rotateModule(info.cell.x,info.cell.y);
+  } else if(selectedPalette && phase==='build'){ paletteRot=(paletteRot+1)%4; }
+}
+function onWheel(e){
+  e.preventDefault(); initAudio();
+  if(selectedPalette && phase==='build'){ paletteRot=(paletteRot+4+Math.sign(e.deltaY))%4; }
+  else if(selectedCell && phase==='build'){ rotateModule(selectedCell.x,selectedCell.y); }
+}
+function onMove(e){
+  updatePointer(e);
+  const info=pickFromPointer();
+  hoverCell=null;
+  if(!info || (info.pickType!=='module' && info.pickType!=='pipe')){
+    const c=cellFromPointer();
+    if(c && !board[c.y][c.x]) hoverCell=c;
+  }
+  if(info&&info.pickType==='module'&&info.cell){
+    const m=board[info.cell.y][info.cell.x];
+    if(m) document.getElementById('hint').textContent=DEF[m.type].name;
+    hoverCell=info.cell;
+  } else {
+    document.getElementById('hint').textContent='';
+  }
+  updateHover();
+}
+function updateHover(){
+  if(hoverCell){ hoverMesh.visible=true; hoverMesh.position.set(GX(hoverCell.x),0.01,GZ(hoverCell.y)); }
+  else hoverMesh.visible=false;
+}
+
+/* ============ UI ============ */
+function updatePalette(){
+  const list=document.getElementById('paletteList'); list.replaceChildren();
+  for(const t of PAL_ORDER){
+    if(owned[t]===undefined) continue;
+    const def=DEF[t];
+    const count=owned[t]===Infinity?'∞':owned[t];
+    if(count===0) continue;
+    const b=el('button','pal-btn'+(selectedPalette===t?' sel':''));
+    const ic=el('span','ic',def.icon);
+    const nm=el('span','nm',def.short||def.name);
+    const cnt=el('span','cnt','×'); cnt.appendChild(el('span','n',String(count)));
+    b.append(ic,nm,cnt);
+    b.addEventListener('click',()=>{ selectedPalette=(selectedPalette===t?null:t); eraseMode=false; updatePalette(); });
+    b.addEventListener('mouseenter',()=>{ const hint=document.getElementById('palHint'); hint.replaceChildren();
+      const bt=el('b','',def.name); bt.style.color='var(--gold)'; hint.append(bt,document.createElement('br'),document.createTextNode(def.desc)); });
+    list.appendChild(b);
+  }
+}
+function updateHUD(){
+  const o=ORDERS[orderIdx];
+  document.getElementById('hOrder').textContent=`${orderIdx+1}/10`;
+  document.getElementById('hScore').textContent=score;
+  const purity=purityCount?puritySum/purityCount:0;
+  document.getElementById('hPurity').textContent=purityCount?Math.round(purity*100)+'%':'—';
+  document.getElementById('hCombo').textContent=combo;
+  document.getElementById('orderTitle').textContent=o.name;
+  const req=document.getElementById('orderReq'); req.replaceChildren();
+  const rq=el('span','req',`цель ${o.quota}`); rq.className='req'+(score>=o.quota?' ok':''); req.appendChild(rq);
+  const rp=el('span','req',`чистота ≥${Math.round(o.minPurity*100)}%`); rp.className='req'+(purityCount&&purity>=o.minPurity?' ok':' bad'); req.appendChild(rp);
+  if(o.note){ const n=noteCounts[o.note]||0; const rn=el('span','req',`${NOTE_ICON[o.note]} ${n}/${o.noteNeed}`); rn.className='req'+(n>=o.noteNeed?' ok':''); req.appendChild(rn); }
+  const rt=el('span','req',`⏱ ${Math.max(0,Math.ceil(distillLimit-(phase==='distill'?distillTime:0)))}с`); req.appendChild(rt);
+  document.getElementById('phaseTag').textContent=phase==='distill'?'ПЕРЕГОНКА':'ФАЗА СБОРКИ';
+  document.getElementById('phaseTag').className=phase==='distill'?'distill':'';
+  document.getElementById('help').textContent = phase==='build'
+    ? 'СБОРКА: выбери модуль → клик по столу. Поворот: колесо/ПКМ/R. Трубку — клик, чтобы разорвать. Ctrl+Z — отмена.'
+    : 'ПЕРЕГОНКА: клик по клапану-тройнику переключает поток. Зажми ФОРСАЖ (риск перегрева).';
+}
+function updateHeatUI(){
+  document.getElementById('heatBar').style.width=Math.round(overheat)+'%';
+  document.getElementById('heatLbl').textContent=`ПЕРЕГРЕВ ${Math.round(overheat)}%`;
+  document.getElementById('heatLbl').style.color=overheat>70?'var(--red)':'var(--dim)';
+}
+function toast(msg){
+  const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove('show'),2400);
+}
+
+/* ============ ПЕРЕГОНКА: СТАРТ/СТОП ============ */
+function startDistill(){
+  if(phase!=='build') return;
+  if(countModules('flask')<1){ toast('Сначала размести Финальный флакон ⚗'); return; }
+  let srcs=0; forEachModule(m=>{ if(m.type.startsWith('src_')) srcs++; });
+  if(srcs<1){ toast('Размести хотя бы один ящик сырья'); return; }
+  phase='distill'; distillTime=0; distillLimit=ORDERS[orderIdx].time; overheat=clamp(overheat,0,20); overheatPeak=0;
+  selectedPalette=null; selectedCell=null; undoStack=[]; redoStack=[];
+  toast('📦 Доставка сырья… извлекаем эссенции');
+  startSimmer(); startAmbient();
+  document.getElementById('btnRun').textContent='■ ЗАВЕРШИТЬ ПЕРЕГОНКУ';
+  updateHUD();
+}
+function stopDistill(){
+  if(phase!=='distill') return;
+  phase='build'; boost=false; stopSimmer(); stopAmbient();
+  document.getElementById('btnRun').textContent='▶ ЗАПУСК ПЕРЕГОНКИ';
+  document.getElementById('btnBoost').classList.remove('held');
+  evaluateOrder();
+}
+
+/* ============ ОЦЕНКА / МАГАЗИН / ПОБЕДА ============ */
+function evaluateOrder(){
+  const o=ORDERS[orderIdx];
+  const purity=purityCount?puritySum/purityCount:0;
+  const passQuota=score>=o.quota, passPurity=purity>=o.minPurity;
+  let passNote=true, noteText='';
+  if(o.note){ const n=noteCounts[o.note]||0; passNote=n>=o.noteNeed; noteText=`${NOTE_NAME[o.note]}: ${n}/${o.noteNeed}`; }
+  const passed=passQuota&&passPurity&&passNote;
+  if(passed){ const lowHeatBonus=overheatPeak<40?0.20:0; grandTotal+=Math.round(score*(1+lowHeatBonus)); }
+  const m=document.getElementById('mResult'); m.replaceChildren();
+  const card=el('div','modal-card');
+  card.appendChild(el('h2','',passed?'✔ Заказ выполнен':'✘ Заказ провален'));
+  card.appendChild(el('div','sub',`${o.name} — ${o.desc}`));
+  const rows=el('div','result-rows');
+  const r1=el('div','rr '+(passQuota?'ok':'bad')); r1.appendChild(el('span','','Очки аромата')); r1.appendChild(el('span','',`${score} / ${o.quota}`)); rows.appendChild(r1);
+  const r2=el('div','rr '+(passPurity?'ok':'bad')); r2.appendChild(el('span','','Чистота')); r2.appendChild(el('span','',`${Math.round(purity*100)}% / ${Math.round(o.minPurity*100)}%`)); rows.appendChild(r2);
+  if(o.note){ const r3=el('div','rr '+(passNote?'ok':'bad')); r3.appendChild(el('span','',noteText)); rows.appendChild(r3); }
+  card.appendChild(rows);
+  const btns=el('div'); btns.style.cssText='display:flex;gap:10px;justify-content:flex-end;margin-top:14px';
+  let btnRetry=null; if(!passed){ btnRetry=el('button','bt','↻ Повторить заказ'); btns.appendChild(btnRetry); }
+  const btnNext=el('button','bt run',passed?'ДАЛЕЕ →':'Всё равно дальше'); btns.appendChild(btnNext);
+  card.appendChild(btns); m.appendChild(card); m.classList.remove('hidden');
+  if(passed){ chime(); fillArpeggio(); }
+  btnNext.addEventListener('click',()=>{ m.classList.add('hidden'); if(orderIdx+1>=ORDERS.length){ winGame(); return; } orderIdx++; openShop(); });
+  if(btnRetry) btnRetry.addEventListener('click',()=>{ m.classList.add('hidden'); resetOrderBoard(); });
+}
+function rollShop(){
+  const pool=[];
+  PROC_SPECIAL.filter(t=>owned[t]===undefined||owned[t]===0).forEach(t=>{ const d=DEF[t]; pool.push({kind:'module',type:t,icon:d.icon,name:d.name,desc:d.desc,tag:'модуль'}); });
+  Object.keys(MUTATIONS).forEach(k=>{ if(!muts[k]){ const d=MUTATIONS[k]; pool.push({kind:'mutation',key:k,icon:d.icon,name:d.name,desc:d.desc,tag:'мутация'}); } });
+  for(let i=pool.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [pool[i],pool[j]]=[pool[j],pool[i]]; }
+  return pool.slice(0,3);
+}
+function openShop(){
+  const opts=rollShop(); const m=document.getElementById('mShop'); m.replaceChildren();
+  const card=el('div','modal-card');
+  card.appendChild(el('h2','','🛒 Магазин алхимика'));
+  card.appendChild(el('div','sub','Выбери один новый модуль или мутацию рецепта. Перестановку делай на столе.'));
+  const grid=el('div','shop-grid');
+  opts.forEach(o=>{ const c=el('div','shop-card'); c.appendChild(el('div','ico',o.icon));
+    const body=el('div'); const tt=el('div','tt'); tt.appendChild(document.createTextNode(o.name)); tt.appendChild(el('span','tag',o.tag));
+    body.appendChild(tt); body.appendChild(el('div','ds',o.desc)); c.appendChild(body);
+    c.addEventListener('click',()=>{ applyChoice(o); m.classList.add('hidden'); resetOrderBoard(); });
+    grid.appendChild(c); });
+  card.appendChild(grid); m.appendChild(card); m.classList.remove('hidden');
+}
+function applyChoice(o){
+  if(o.kind==='module') owned[o.type]=(owned[o.type]||0)+1; else muts[o.key]=true;
+  toast(`Получено: ${o.name}`);
+}
+function resetOrderBoard(){
+  emptyBoard(); phase='build'; boost=false;
+  document.getElementById('btnRun').textContent='▶ ЗАПУСК ПЕРЕГОНКИ';
+  document.getElementById('btnBoost').classList.remove('held');
+  updateHUD(); updatePalette();
+}
+function winGame(){
+  const m=document.getElementById('mResult'); m.replaceChildren();
+  const card=el('div','modal-card');
+  card.appendChild(el('h2','','🏆 Абсолют создан!'));
+  fillArpeggio();
+  card.appendChild(el('div','sub','Ты — парфюмер-легенда. Все 10 заказов выполнены.'));
+  const rows=el('div','result-rows'); const r1=el('div','rr ok'); r1.appendChild(el('span','','Итоговые очки')); r1.appendChild(el('span','',String(grandTotal))); rows.appendChild(r1);
+  card.appendChild(rows);
+  const btns=el('div'); btns.style.cssText='display:flex;gap:10px;justify-content:flex-end;margin-top:14px';
+  const btnRestart=el('button','bt run','НАЧАТЬ ЗАНОВО'); btns.appendChild(btnRestart); card.appendChild(btns);
+  m.appendChild(card); m.classList.remove('hidden');
+  btnRestart.addEventListener('click',()=>{ m.classList.add('hidden'); initGame(); });
+}
+function resetOwned(){
+  owned={};
+  Object.keys(DEF).forEach(t=>owned[t]=Infinity);
+}
+function initGame(){
+  orderIdx=0; resetOwned(); muts={}; grandTotal=0;
+  emptyBoard(); phase='build'; boost=false;
+  document.getElementById('btnRun').textContent='▶ ЗАПУСК ПЕРЕГОНКИ';
+  document.getElementById('btnBoost').classList.remove('held');
+  updateHUD(); updatePalette();
+}
+
+/* ============ ГЛАВНЫЙ ЦИКЛ ============ */
+let last=performance.now();
+function animate(now){
+  requestAnimationFrame(animate);
+  const dt=Math.min(0.05,(now-last)/1000); last=now;
+  if(phase==='distill'){
+    updateDistill(dt); updateHUD();
+    if(distillTime>=distillLimit){ toast('Время вышло!'); stopDistill(); }
+  }
+  moduleGroups.forEach((grp,key)=>{
+    const [x,y]=key.split(',').map(Number); const m=board[y][x];
+    if(!m) return;
+    if(m.type==='flask') updateFlaskVisuals(m);
+    if(m.state&&m.state.pulse){ m.state.pulse=Math.max(0,m.state.pulse-0.04); grp.scale.setScalar(1+m.state.pulse*0.08); }
+    else grp.scale.setScalar(1);
+    const flame=grp.getObjectByName('flame');
+    if(flame){ flame.scale.setScalar(0.85+Math.sin(now*0.02)*0.15); flame.scale.y*=0.9+Math.sin(now*0.015)*0.1; }
+    const liq=grp.getObjectByName('liq');
+    if(liq&&m.type==='vat'){ const n=Math.min(m.state.buf?m.state.buf.length:0,3); liq.scale.y=0.3+n*0.4; }
+    const rotor=grp.getObjectByName('rotor');
+    if(rotor){ rotor.rotation.y=now*0.004; }
+  });
+  updateFx(dt); syncDrops(dt); syncFx(dt); syncSparks(); updateVignette(dt);
+  const effShake=Math.max(shake, overheat>70?(overheat-70)*0.14:0);
+  if(effShake>0){ camera.position.x=4+rand(-effShake,effShake)*0.02; camera.position.y=15+rand(-effShake,effShake)*0.02; camera.lookAt(0,-0.3,0); }
+  else { camera.position.set(4,15,17); camera.lookAt(0,-0.3,0); }
+  updateGhost();
+  composer.render();
+}
+
+/* ============ СТАРТ ============ */
+function bind(){
+  const cv=renderer.domElement;
+  cv.addEventListener('pointerdown',e=>{ updatePointer(e); onClick(e); });
+  cv.addEventListener('pointermove',onMove);
+  cv.addEventListener('contextmenu',onContext);
+  cv.addEventListener('wheel',onWheel,{passive:false});
+  window.addEventListener('keydown',e=>{
+    if((e.ctrlKey||e.metaKey)&&(e.key==='z'||e.key==='Z')){ e.preventDefault(); if(e.shiftKey) redo(); else undo(); }
+    else if((e.ctrlKey||e.metaKey)&&(e.key==='y'||e.key==='Y')){ e.preventDefault(); redo(); }
+    else if(e.key==='r'||e.key==='R'||e.key==='к'||e.key==='К') rotateSelected();
+    else if(e.key==='Delete'||e.key==='Backspace'){ if(selectedCell) removeModule(selectedCell.x,selectedCell.y); }
+    else if(e.key==='Escape'){ selectedPalette=null; selectedCell=null; eraseMode=false; updatePalette(); }
+    else if(e.key===' '&&phase==='build'){ e.preventDefault(); startDistill(); }
+  });
+  document.getElementById('btnRun').addEventListener('click',()=>{ initAudio(); if(phase==='build') startDistill(); else stopDistill(); });
+  document.getElementById('btnRotate').addEventListener('click',rotateSelected);
+  document.getElementById('btnUndo').addEventListener('click',undo);
+  document.getElementById('btnErase').addEventListener('click',()=>{ eraseMode=!eraseMode; selectedPalette=null; selectedCell=null; updatePalette(); });
+  const btnBoost=document.getElementById('btnBoost');
+  const setBoost=v=>{ if(phase==='distill'){ boost=v; btnBoost.classList.toggle('held',v); } };
+  btnBoost.addEventListener('mousedown',e=>{e.preventDefault();initAudio();setBoost(true);});
+  btnBoost.addEventListener('mouseup',()=>setBoost(false));
+  btnBoost.addEventListener('mouseleave',()=>setBoost(false));
+  btnBoost.addEventListener('touchstart',e=>{e.preventDefault();initAudio();setBoost(true);},{passive:false});
+  btnBoost.addEventListener('touchend',e=>{e.preventDefault();setBoost(false);},{passive:false});
+  window.addEventListener('mouseup',()=>setBoost(false));
+  window.addEventListener('pointerdown',initAudio,{once:true});
+  window.addEventListener('resize',resizeScene);
+  document.getElementById('btnOnboard').addEventListener('click',()=>{ document.getElementById('onboard').classList.add('hidden'); initAudio(); });
+}
+
+initScene();
+initVignette();
+bind();
+ghost=new THREE.Group(); scene.add(ghost); ghost.userData.type=null;
+initGame();
+requestAnimationFrame(animate);
+window.__gameReady=true;
+</script>
+</body>
+</html>
