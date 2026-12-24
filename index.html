@@ -1,0 +1,2235 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Алхимик Ароматов — 3D-диорама парфюмерной мастерской</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;overflow:hidden}
+  body{
+    font-family:Georgia,'Palatino Linotype','Segoe UI',serif;color:#f3e5c3;
+    background:radial-gradient(1200px 700px at 50% 30%,#3a2413 0%,#241407 55%,#140a03 100%);
+    user-select:none;-webkit-user-select:none;
+  }
+  #scene-container{position:fixed;inset:0}
+  #scene-container canvas{display:block}
+  #vignette{position:fixed;inset:0;pointer-events:none;z-index:5;
+    background:radial-gradient(ellipse at center,transparent 52%,rgba(8,4,1,.55) 100%)}
+  #floaters{position:fixed;inset:0;pointer-events:none;z-index:40;overflow:hidden}
+  .floatText{position:absolute;left:0;top:0;font-weight:800;font-size:17px;white-space:nowrap;
+    text-shadow:0 2px 6px rgba(0,0,0,.9),0 0 12px rgba(0,0,0,.6);opacity:0;will-change:transform,opacity}
+
+  .panel{background:linear-gradient(160deg,rgba(52,34,17,.92),rgba(30,19,9,.94));
+    border:1px solid #c9a24b;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,220,150,.15);
+    backdrop-filter:blur(3px)}
+  button{font-family:inherit;cursor:pointer;color:inherit}
+  button:focus-visible{outline:2px solid #ffd75e;outline-offset:2px}
+
+  /* ---------- Верхняя панель ---------- */
+  #topbar{position:fixed;top:0;left:0;right:0;height:56px;z-index:50;display:flex;align-items:center;
+    gap:10px;padding:0 14px;background:linear-gradient(180deg,rgba(43,28,13,.96),rgba(30,19,9,.9));
+    border-bottom:2px solid #c9a24b;box-shadow:0 4px 18px rgba(0,0,0,.5)}
+  .brand{font-size:19px;font-weight:800;letter-spacing:.4px;color:#ffd75e;text-shadow:0 2px 6px #000;white-space:nowrap}
+  .brand small{display:block;font-size:10px;font-weight:400;color:#d8b978;letter-spacing:2px}
+  .pill{display:flex;align-items:center;gap:6px;background:rgba(20,12,5,.75);border:1px solid #8a6d2f;
+    border-radius:999px;padding:5px 13px;font-size:15px;white-space:nowrap}
+  .pill b{color:#ffd75e}
+  #waveDots{color:#ffd75e;letter-spacing:2px;font-size:13px}
+  .spacer{flex:1}
+  .iconBtn{background:rgba(20,12,5,.8);border:1px solid #8a6d2f;border-radius:9px;min-width:38px;height:36px;
+    font-size:17px;padding:0 9px;transition:.15s}
+  .iconBtn:hover{border-color:#ffd75e;background:rgba(70,48,20,.9);transform:translateY(-1px)}
+  #sandboxBtn{font-size:14px;font-weight:700;color:#ffd75e}
+
+  /* ---------- Карточка заказа ---------- */
+  #orderCard{position:fixed;left:14px;top:68px;width:304px;z-index:45;padding:13px 15px}
+  #orderCard .orderTitle{font-size:12px;letter-spacing:2px;color:#d8b978;text-transform:uppercase}
+  #orderName{font-size:21px;font-weight:800;color:#ffe9b0;margin:3px 0 1px;text-shadow:0 2px 4px #000}
+  #orderClient{font-size:13px;font-style:italic;color:#cdb27e;min-height:17px}
+  .orderNeed{display:flex;align-items:center;gap:9px;margin:9px 0 5px;font-size:16px;font-weight:700}
+  .dot{width:18px;height:18px;border-radius:50%;flex:none;border:2px solid rgba(255,255,255,.75);
+    box-shadow:0 0 10px currentColor}
+  #filledPips{display:flex;flex-wrap:wrap;gap:5px;margin:5px 0 10px;min-height:15px}
+  .pip{width:15px;height:15px;border-radius:50%;border:2px solid #a98c4f;background:transparent;transition:.2s}
+  .pip.on{border-color:#fff;box-shadow:0 0 9px rgba(255,255,255,.35)}
+  .barLabel{display:flex;justify-content:space-between;font-size:12.5px;color:#d8b978;margin-bottom:3px}
+  .barLabel b{color:#ffe9b0}
+  .bar{height:11px;border-radius:6px;background:rgba(0,0,0,.55);border:1px solid #8a6d2f;overflow:hidden}
+  #patienceFill{height:100%;width:100%;border-radius:6px;background:linear-gradient(90deg,#7fd4ff,#3ee6a0);transition:width .2s linear}
+  #patienceFill.low{background:linear-gradient(90deg,#ff5d5d,#ff9f1c);animation:blink .5s infinite alternate}
+  @keyframes blink{from{filter:brightness(.75)}to{filter:brightness(1.35)}}
+  #orderReward{margin-top:9px;font-size:14px;color:#ffd75e}
+
+  /* ---------- Рецепты ---------- */
+  #recipeCard{position:fixed;right:14px;top:68px;width:252px;z-index:45;padding:12px 14px;font-size:13.5px}
+  #recipeCard h3{font-size:14px;color:#ffd75e;margin-bottom:8px;letter-spacing:.5px}
+  .recipe{display:flex;align-items:center;gap:5px;margin:6px 0;flex-wrap:wrap}
+  .recipe .dot{width:13px;height:13px;border-width:1px}
+  .recipe b{color:#ffe9b0}
+  #recipeCard .note{font-size:11.5px;color:#cdb27e;font-style:italic;margin-top:7px;line-height:1.35}
+
+  /* ---------- Улучшения игрока ---------- */
+  #ownedBar{position:fixed;left:14px;bottom:128px;z-index:44;padding:8px 12px;max-width:360px;font-size:13px}
+  #ownedBar .lbl{font-size:11px;letter-spacing:1.5px;color:#d8b978;text-transform:uppercase;margin-bottom:4px}
+  #ownedList{display:flex;flex-wrap:wrap;gap:5px}
+  .upChip{background:rgba(255,215,94,.14);border:1px solid #c9a24b;border-radius:999px;padding:2px 10px;font-size:12.5px}
+  #ownedList .none{color:#bfae8d;font-style:italic;font-size:12px}
+
+  /* ---------- Подсказка и панель инструментов ---------- */
+  #hintBar{position:fixed;left:50%;transform:translateX(-50%);bottom:104px;z-index:46;max-width:min(760px,92vw);
+    padding:7px 16px;font-size:14px;text-align:center;color:#ffe9b0;border-radius:999px}
+  #toolbar{position:fixed;left:50%;transform:translateX(-50%);bottom:13px;z-index:50;display:flex;gap:9px;padding:10px 12px}
+  .toolBtn{width:108px;padding:8px 6px 7px;border-radius:11px;border:1px solid #8a6d2f;text-align:center;
+    background:linear-gradient(180deg,rgba(84,58,28,.9),rgba(44,29,14,.95));transition:.15s;position:relative}
+  .toolBtn:hover{transform:translateY(-2px);border-color:#ffd75e}
+  .toolBtn.selected{border-color:#ffd75e;background:linear-gradient(180deg,#8a6420,#5d4212);
+    box-shadow:0 0 0 2px #ffd75e88,0 0 18px rgba(255,200,60,.45);transform:translateY(-3px)}
+  .toolBtn .tIcon{font-size:23px;line-height:1.15}
+  .toolBtn .tName{font-size:14px;font-weight:700;color:#ffe9b0}
+  .toolBtn .tPrice{font-size:12.5px;color:#ffd75e}
+  .toolBtn .tPrice.cant{color:#ff7b6b}
+  .toolBtn kbd{position:absolute;top:4px;left:6px;font-size:10px;background:rgba(0,0,0,.5);
+    border:1px solid #8a6d2f;border-radius:4px;padding:0 4px;color:#d8b978;font-family:inherit}
+  .toolBtn.pulse{animation:pulseGold .85s infinite alternate}
+  @keyframes pulseGold{from{box-shadow:0 0 0 0 rgba(255,215,94,.0)}to{box-shadow:0 0 22px 4px rgba(255,215,94,.75)}}
+  #demolishBtn .tName{color:#ffb3a0}
+
+  /* ---------- Тост ---------- */
+  #toast{position:fixed;top:66px;left:50%;transform:translate(-50%,-8px);z-index:65;padding:8px 20px;
+    font-size:15px;color:#ffe9b0;opacity:0;transition:.35s;pointer-events:none;border-radius:999px}
+  #toast.show{opacity:1;transform:translate(-50%,0)}
+
+  /* ---------- Стенд разработчика ---------- */
+  #sandbox{position:fixed;right:0;top:0;bottom:0;width:344px;z-index:60;transform:translateX(106%);
+    transition:transform .3s ease;overflow-y:auto;padding:16px 15px 24px;
+    background:linear-gradient(200deg,rgba(24,20,28,.97),rgba(14,11,18,.98));
+    border-left:2px solid #9a7bff;box-shadow:-10px 0 30px rgba(0,0,0,.6);color:#e6ddff;font-family:'Segoe UI',sans-serif}
+  #sandbox.open{transform:translateX(0)}
+  #sandbox h2{font-size:17px;color:#c9b3ff;margin-bottom:2px}
+  #sandbox .sub{font-size:11.5px;color:#9c8fc0;margin-bottom:12px}
+  #sandbox h4{font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:#9a7bff;margin:15px 0 7px;
+    border-bottom:1px solid #453a63;padding-bottom:3px}
+  #sandbox label{display:flex;align-items:center;gap:7px;font-size:13.5px;margin:6px 0;cursor:pointer}
+  #sandbox input[type=number],#sandbox select{background:#241d33;color:#e6ddff;border:1px solid #6a579e;
+    border-radius:6px;padding:4px 7px;font-size:13px;font-family:inherit}
+  #sandbox input[type=number]{width:92px}
+  .sbBtn{background:#2e2450;border:1px solid #7a5fd0;color:#e6ddff;border-radius:8px;padding:6px 11px;
+    font-size:13px;margin:3px 2px;transition:.12s;font-family:inherit}
+  .sbBtn:hover{background:#45337a;border-color:#c9b3ff}
+  .sbBtn.active{background:#7a5fd0;color:#fff;border-color:#e6ddff;font-weight:700}
+  .sbBtn.danger{border-color:#c0574f;background:#3a1d22}
+  .sbBtn:disabled{opacity:.38;cursor:not-allowed}
+  .row{display:flex;flex-wrap:wrap;align-items:center;gap:2px}
+  #sbLog{list-style:none;max-height:190px;overflow-y:auto;font-size:12px;line-height:1.5;
+    background:rgba(0,0,0,.4);border:1px solid #453a63;border-radius:8px;padding:8px 10px;font-family:Consolas,monospace}
+  #sbLog li{border-bottom:1px dashed rgba(160,140,220,.15);padding:1.5px 0;word-break:break-word}
+  #sbLog .good{color:#8dffb0}#sbLog .bad{color:#ff9c8a}#sbLog .warn{color:#ffd75e}#sbLog .mix{color:#ff9df0}
+  #sbState{font-size:12px;line-height:1.55;background:rgba(0,0,0,.4);border:1px solid #453a63;border-radius:8px;
+    padding:8px 10px;font-family:Consolas,monospace;white-space:pre-wrap;max-height:190px;overflow-y:auto}
+  #sbUpgradesGrid .sbBtn{font-size:12px;padding:5px 8px}
+  .kbdHelp{font-size:11.5px;color:#9c8fc0;line-height:1.5}
+
+  /* ---------- Оверлеи ---------- */
+  .overlay{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;
+    background:rgba(12,7,3,.66);backdrop-filter:blur(3px)}
+  .overlay.hidden{display:none}
+  .overlayBox{text-align:center;max-width:min(860px,94vw);padding:22px}
+  .overlayBox h2{font-size:30px;color:#ffd75e;text-shadow:0 3px 10px #000;margin-bottom:6px}
+  .overlayBox p{color:#e8d3a0;margin-bottom:14px;font-size:15px}
+  #draftCards{display:flex;gap:18px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+  .draftCard{width:238px;min-height:252px;padding:20px 16px 16px;border-radius:14px;cursor:pointer;text-align:center;
+    color:#3a2410;background:linear-gradient(165deg,#f6e7bc,#eccf8e 60%,#dcb96f);border:2px solid #a97e2f;
+    box-shadow:0 14px 34px rgba(0,0,0,.65),inset 0 0 40px rgba(160,110,30,.25);transition:.18s}
+  .draftCard:hover{transform:translateY(-8px) rotate(-.5deg);box-shadow:0 22px 44px rgba(0,0,0,.7),0 0 26px rgba(255,200,60,.55)}
+  .draftCard .dIcon{font-size:52px;line-height:1.1;text-shadow:0 3px 6px rgba(90,50,0,.35)}
+  .draftCard .dName{font-size:19px;font-weight:800;margin:8px 0 7px}
+  .draftCard .dDesc{font-size:13.5px;line-height:1.45;color:#5a3d16}
+  .draftCard .dTag{display:inline-block;margin-top:11px;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;
+    color:#8a6420;border:1px solid #a97e2f;border-radius:999px;padding:2px 10px}
+  .bigPanel{width:min(620px,94vw);max-height:88vh;overflow-y:auto;padding:26px 30px;text-align:left}
+  .bigPanel h2{text-align:center}
+  .bigPanel h3{color:#ffd75e;margin:16px 0 6px;font-size:16px}
+  .bigPanel p,.bigPanel li{font-size:14px;line-height:1.55;color:#ecd9ac}
+  .bigPanel ul{margin-left:20px}
+  .bigPanel table{width:100%;border-collapse:collapse;font-size:13.5px}
+  .bigPanel td{padding:4px 6px;border-bottom:1px solid rgba(201,162,75,.3);color:#ecd9ac}
+  .bigPanel td:first-child{color:#ffd75e;white-space:nowrap;width:170px}
+  .centerBtns{text-align:center;margin-top:18px}
+  .menuBtn{background:linear-gradient(180deg,#a87c28,#78551a);border:1px solid #ffd75e;color:#fff8e2;
+    font-size:17px;font-weight:700;border-radius:11px;padding:11px 30px;box-shadow:0 6px 18px rgba(0,0,0,.5);transition:.15s}
+  .menuBtn:hover{transform:translateY(-2px);filter:brightness(1.15)}
+  .statsGrid{display:grid;grid-template-columns:1fr 1fr;gap:6px 26px;text-align:left;font-size:15px;margin:12px auto;max-width:430px}
+  .statsGrid b{color:#ffd75e;text-align:right}
+  #endStats{display:grid}
+  .hidden{display:none!important}
+
+  @media (max-width:980px){
+    #recipeCard{display:none}
+    #orderCard{width:252px}
+    #ownedBar{display:none}
+    .brand small{display:none}
+    .toolBtn{width:86px}
+  }
+</style>
+<script type="importmap">
+{ "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="scene-container"></div>
+<div id="vignette"></div>
+<div id="floaters"></div>
+
+<header id="topbar">
+  <div class="brand">🌹 Алхимик Ароматов<small>PARFUME ALCHEMIST · 3D-ДИОРАМА</small></div>
+  <div class="pill" title="Номер волны и прогресс заказов внутри неё">🧪 <b id="waveText">ВОЛНА 1/10</b> <span id="waveDots"></span></div>
+  <div class="pill" title="Монеты: тратятся на модули, начисляются за капли и заказы">💰 <b id="coinsText">50</b></div>
+  <div class="pill" title="Репутация: теряется при провале заказа. Ноль — лавку закроют!">❤️ <span id="repText">3</span></div>
+  <div class="spacer"></div>
+  <button class="iconBtn" id="pauseBtn" title="Пауза (Пробел) — можно спокойно перестраивать линию">⏸</button>
+  <button class="iconBtn" id="muteBtn" title="Звук вкл/выкл (M)">🔊</button>
+  <button class="iconBtn" id="helpBtn" title="Справка по игре">❔</button>
+  <button class="iconBtn" id="sandboxBtn" title="Стенд разработчика (F1 или ~)">🛠 Стенд</button>
+</header>
+
+<aside id="orderCard" class="panel">
+  <div class="orderTitle">📜 Текущий заказ</div>
+  <div id="orderName">—</div>
+  <div id="orderClient">клиент ждёт…</div>
+  <div class="orderNeed"><span class="dot" id="needDot"></span><span id="needText">—</span></div>
+  <div id="filledPips"></div>
+  <div class="barLabel"><span>⏳ Терпение клиента</span><b id="patienceSec">—</b></div>
+  <div class="bar"><div id="patienceFill"></div></div>
+  <div id="orderReward">Награда за заказ: —</div>
+</aside>
+
+<aside id="recipeCard" class="panel">
+  <h3>🧬 Рецепты смешения</h3>
+  <div class="recipe"><span class="dot" style="background:#ff5d8f;color:#ff5d8f"></span> Роза + <span class="dot" style="background:#ffd23f;color:#ffd23f"></span> Бергамот = <span class="dot" style="background:#ff8c1a;color:#ff8c1a"></span> <b>Янтарный эликсир</b></div>
+  <div class="recipe"><span class="dot" style="background:#ff5d8f;color:#ff5d8f"></span> Роза + <span class="dot" style="background:#8a5a33;color:#8a5a33"></span> Уд = <span class="dot" style="background:#d81159;color:#d81159"></span> <b>Бархатная роза</b></div>
+  <div class="recipe"><span class="dot" style="background:#ffd23f;color:#ffd23f"></span> Бергамот + <span class="dot" style="background:#8a5a33;color:#8a5a33"></span> Уд = <span class="dot" style="background:#7fb069;color:#7fb069"></span> <b>Дымный лес</b></div>
+  <div class="note">Две капли в смесителе дают составной аромат. Одинаковые капли дают усиленную версию той же эссенции. Флакон принимает только капли из заказа!</div>
+</aside>
+
+<div id="ownedBar" class="panel">
+  <div class="lbl">✨ Улучшения лавки</div>
+  <div id="ownedList"><span class="none">пока нет — выбирайте карту после каждой волны</span></div>
+</div>
+
+<div id="hintBar" class="panel">Собирайте линии из желобов и ведите капли во флаконы справа.</div>
+
+<nav id="toolbar" class="panel">
+  <button class="toolBtn" data-tool="chute"><kbd>1</kbd><div class="tIcon">➡️</div><div class="tName">Желоб</div><div class="tPrice" data-price="chute">5 🪙</div></button>
+  <button class="toolBtn" data-tool="turn"><kbd>2</kbd><div class="tIcon">⤴️</div><div class="tName">Поворот</div><div class="tPrice" data-price="turn">8 🪙</div></button>
+  <button class="toolBtn" data-tool="splitter"><kbd>3</kbd><div class="tIcon">⑂</div><div class="tName">Разветвитель</div><div class="tPrice" data-price="splitter">10 🪙</div></button>
+  <button class="toolBtn" data-tool="mixer"><kbd>4</kbd><div class="tIcon">⚗️</div><div class="tName">Смеситель</div><div class="tPrice" data-price="mixer">15 🪙</div></button>
+  <button class="toolBtn" id="demolishBtn" data-tool="demolish"><kbd>X</kbd><div class="tIcon">🧨</div><div class="tName">Снести</div><div class="tPrice">+50% ↩</div></button>
+</nav>
+
+<div id="toast" class="panel"></div>
+
+<!-- ================= Стенд разработчика ================= -->
+<aside id="sandbox">
+  <h2>🛠 Стенд разработчика</h2>
+  <div class="sub">Песочница для тестирования и балансировки. F1 или ~ — показать/скрыть.<br>В обычном режиме стенд полностью скрыт и не мешает игре.</div>
+
+  <h4>💰 Монеты</h4>
+  <label><input type="checkbox" id="sbInfCoins"> Бесконечные монеты</label>
+  <label><input type="checkbox" id="sbFreeModules"> Все модули бесплатны</label>
+  <div class="row">Задать баланс: <input type="number" id="sbCoins" value="999" min="0"> <button class="sbBtn" id="sbSetCoins">Применить</button></div>
+
+  <h4>⏱ Время</h4>
+  <div class="row" id="sbTimeBtns">
+    <button class="sbBtn" data-speed="0">⏸ Пауза</button>
+    <button class="sbBtn" data-speed="0.5">0.5×</button>
+    <button class="sbBtn active" data-speed="1">1×</button>
+    <button class="sbBtn" data-speed="2">2×</button>
+    <button class="sbBtn" data-speed="4">4×</button>
+  </div>
+  <label><input type="checkbox" id="sbInfPatience"> Бесконечное терпение клиентов</label>
+
+  <h4>🌊 Волны и заказы</h4>
+  <div class="row">Перейти к волне:
+    <select id="sbWaveSelect"></select>
+    <button class="sbBtn" id="sbGotoWave">Перейти</button>
+  </div>
+  <div class="row">
+    <button class="sbBtn" id="sbCompleteOrder">✓ Завершить заказ</button>
+    <button class="sbBtn danger" id="sbFailOrder">✗ Провалить заказ</button>
+    <button class="sbBtn" id="sbSkipWave">⏭ Пропустить волну (драфт)</button>
+  </div>
+
+  <h4>💧 Спавн капли (проверка маршрутизации)</h4>
+  <label><input type="checkbox" id="sbSpawnMode"> Режим спавна: кликайте по клеткам</label>
+  <div class="row">Тип:
+    <select id="sbSpawnType">
+      <option value="rose">🌹 Роза</option><option value="bergamot">🍋 Бергамот</option><option value="oud">🪵 Уд</option>
+      <option value="amber">🍯 Янтарный эликсир</option><option value="velvet">🌸 Бархатная роза</option><option value="mist">🍃 Дымный лес</option>
+    </select>
+    Направление:
+    <select id="sbSpawnDir">
+      <option value="0">→ восток</option><option value="1">↓ юг</option><option value="2">← запад</option><option value="3">↑ север</option>
+    </select>
+  </div>
+
+  <h4>🔍 Отладка</h4>
+  <label><input type="checkbox" id="sbDebug"> Показывать порты и направления модулей</label>
+  <div class="row">
+    <button class="sbBtn" id="sbClearBoard">🧹 Очистить доску</button>
+    <button class="sbBtn danger" id="sbRestart">↻ Запустить забег заново</button>
+  </div>
+  <div id="sbState">состояние модулей появится здесь…</div>
+
+  <h4>✨ Все улучшения — сразу и в любом количестве</h4>
+  <div id="sbUpgradesGrid" class="row"></div>
+
+  <h4>📋 Лог событий</h4>
+  <ul id="sbLog"></ul>
+  <div class="kbdHelp" style="margin-top:10px">Горячие клавиши стенда: <b>F1</b> / <b>~</b> — панель · <b>Пробел</b> — пауза · <b>M</b> — звук.</div>
+</aside>
+
+<!-- ================= Драфт ================= -->
+<div id="draftOverlay" class="overlay hidden">
+  <div class="overlayBox">
+    <h2 id="draftTitle">⚗ Волна завершена!</h2>
+    <p>Выберите одно усиление лавки — оно останется с вами до конца забега.</p>
+    <div id="draftCards"></div>
+  </div>
+</div>
+
+<!-- ================= Справка ================= -->
+<div id="helpOverlay" class="overlay hidden">
+  <div class="bigPanel panel">
+    <h2>📖 Как играть</h2>
+    <h3>Цель</h3>
+    <p>Вы — парфюмер-алхимик. Экстракторы слева рождают капли эссенций, вы ведёте их желобами к флаконам справа и успеваете наполнить флакон точным числом нужных капель, пока не истекло терпение клиента. Пройдите все <b>10 волн</b>! Провал заказа стоит монеты и 1 ❤️ репутации; ноль репутации — лавка закрыта.</p>
+    <h3>Смешение — сердце игры</h3>
+    <ul>
+      <li>🌹 Роза + 🍋 Бергамот → 🍯 <b>Янтарный эликсир</b></li>
+      <li>🌹 Роза + 🪵 Уд → 🌸 <b>Бархатная роза</b></li>
+      <li>🍋 Бергамот + 🪵 Уд → 🍃 <b>Дымный лес</b></li>
+    </ul>
+    <p>Смеситель ждёт две капли (слева и снизу от него — смотрите на стрелки) и выпускает составной аромат. После каждой волны — драфт из 3 усилений.</p>
+    <h3>Строительство и управление</h3>
+    <table>
+      <tr><td>ЛКМ по пустой клетке</td><td>поставить выбранный модуль за монеты</td></tr>
+      <tr><td>ЛКМ по модулю / ПКМ / R</td><td>повернуть модуль на 90°</td></tr>
+      <tr><td>Q / E</td><td>повернуть модуль или будущий модуль против/по часовой</td></tr>
+      <tr><td>1–4, X</td><td>выбор инструмента: желоб, поворот, разветвитель, смеситель, снос</td></tr>
+      <tr><td>Перетаскивание мыши</td><td>вращение камеры, колесо — масштаб</td></tr>
+      <tr><td>Пробел</td><td>пауза (в ней спокойно перестраивайте линии!)</td></tr>
+      <tr><td>M</td><td>звук вкл/выкл</td></tr>
+      <tr><td>F1 или ~</td><td>стенд разработчика</td></tr>
+    </table>
+    <h3>Осторожно</h3>
+    <p>Капля, упавшая на стол или улетевшая за край, разбивается. Снос модуля на пути капли и чужие капли во флаконе — тоже потери: флакон принимает <b>только</b> нужные ароматы. Экстрактор не рождает капли, пока выход не подключён к модулю или флакону.</p>
+    <div class="centerBtns"><button class="menuBtn" id="helpClose">Понятно!</button></div>
+  </div>
+</div>
+
+<!-- ================= Финал ================= -->
+<div id="endOverlay" class="overlay hidden">
+  <div class="bigPanel panel" style="text-align:center">
+    <h2 id="endTitle">🏆</h2>
+    <p id="endText"></p>
+    <div class="statsGrid" id="endStats"></div>
+    <div class="centerBtns"><button class="menuBtn" id="restartBtn">↻ Играть снова</button></div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+/* ================================================================
+   АЛХИМИК АРОМАТОВ — 3D-диорама на Three.js (один файл, без ассетов)
+   Разбор прототипа parfume.html учтён при проектировании:
+   порты->стрелки, капли->free-flow 0.6с/тик, заказы->точный набор
+   + таймер терпения, мутации->драфт между волнами, звук/FX сохранены.
+   ================================================================ */
+const clamp=(v,a,b)=>v<a?a:(v>b?b:v);
+const lerp=(a,b,t)=>a+(b-a)*t;
+const rand=(a,b)=>a+Math.random()*(b-a);
+const TAU=Math.PI*2;
+
+/* ---------------- Константы поля ---------------- */
+const COLS=7, ROWS=7, CELL=1.15, HALF=(COLS-1)/2*CELL;
+const TILE_TOP=0.12, TRAVEL_Y=TILE_TOP+0.30, TICK=0.6;
+const GX=c=>(c-3)*CELL, GZ=r=>(r-3)*CELL;
+/* Направления: 0=Восток→, 1=Юг↓, 2=Запад←, 3=Север↑ */
+const DIRS=[{x:1,z:0},{x:0,z:1},{x:-1,z:0},{x:0,z:-1}];
+const rotDir=(d,rot)=>((d+rot)%4+4)%4;
+const rotYForDir=d=>Math.atan2(-DIRS[d].z,DIRS[d].x);
+const inBoard=(x,y)=>x>=0&&y>=0&&x<COLS&&y<ROWS;
+
+/* ---------------- Эссенции и рецепты ---------------- */
+const ESS={
+  rose:    {name:'Роза',             icon:'🌹', color:0xff5d8f, css:'#ff5d8f', base:true},
+  bergamot:{name:'Бергамот',         icon:'🍋', color:0xffd23f, css:'#ffd23f', base:true},
+  oud:     {name:'Уд',               icon:'🪵', color:0xa9713f, css:'#c08347', base:true},
+  amber:   {name:'Янтарный эликсир', icon:'🍯', color:0xff8c1a, css:'#ff8c1a'},
+  velvet:  {name:'Бархатная роза',   icon:'🌸', color:0xd81159, css:'#e0218a'},
+  mist:    {name:'Дымный лес',       icon:'🍃', color:0x7fb069, css:'#7fb069'},
+};
+const RECIPES={ 'bergamot+rose':'amber', 'oud+rose':'velvet', 'bergamot+oud':'mist' };
+function mixTypes(a,b){
+  if(a===b) return a; /* усиленная версия той же эссенции */
+  return RECIPES[[a,b].sort().join('+')]||a;
+}
+const ORDER_TITLES={ rose:'Розовый сад', bergamot:'Цитрусовая роса', oud:'Тёплый уд',
+  amber:'Янтарное облако', velvet:'Бархатный вечер', mist:'Дымный лес' };
+const CLIENTS=['месье Дюран и его капризный нос','баронесса фон Лис','коллекционер из Венеции',
+  'фатальная незнакомка в чёрном','старый парфюмер с Монмартра','графиня Северини',
+  'театральный гримёр','посол в изгнании','алхимик-кузен','невеста с Юга','директор оперы',
+  'модница с Елисейских Полей'];
+
+/* ---------------- Модули (инструменты) ---------------- */
+const MODULES={
+  chute:   {name:'Желоб',       price:5,  icon:'➡️', desc:'Стеклянная трубка: пропускает каплю только прямо, по золотой стрелке.'},
+  turn:    {name:'Поворот',     price:8,  icon:'⤴️', desc:'Призма в латунной оправе: каплю с запада уводит на север (направление — по стрелкам).'},
+  splitter:{name:'Разветвитель',price:10, icon:'⑂',  desc:'Поочерёдно отправляет капли двумя путями: прямо и налево (по стрелкам).'},
+  mixer:   {name:'Смеситель',   price:15, icon:'⚗️', desc:'Котёл на треноге: принимает две капли (слева и снизу) и смешивает их в составной аромат.'},
+};
+const SPAWN_INTERVAL={ rose:1.8, bergamot:2.4, oud:3.0 };
+
+/* Волны: 10 волн × 3 заказа [тип, число капель] */
+const WAVES=[
+  [['rose',4],['bergamot',4],['rose',7]],
+  [['amber',3],['rose',8],['amber',4]],
+  [['oud',4],['velvet',3],['amber',5]],
+  [['mist',3],['velvet',4],['oud',7]],
+  [['amber',5],['mist',4],['velvet',5]],
+  [['rose',10],['amber',6],['mist',5]],
+  [['oud',9],['velvet',6],['amber',6]],
+  [['mist',6],['rose',12],['velvet',6]],
+  [['amber',7],['mist',7],['oud',10]],
+  [['velvet',7],['amber',8],['mist',7]],
+];
+
+/* ---------------- Улучшения (драфт) ---------------- */
+const UPGRADES=[
+  {id:'coil',     name:'Медный змеевик',       icon:'🌀', tag:'длинные линии', desc:'Капли, прошедшие 3+ модуля подряд, приносят +50% монет при сдаче во флакон.'},
+  {id:'double',   name:'Двойная перегонка',    icon:'⚗️', tag:'смеситель',     desc:'Смесители с шансом 25% выпускают сразу 2 капли готового аромата.'},
+  {id:'catalyst', name:'Катализатор времени',  icon:'⏳', tag:'скорость',       desc:'Конвейеры быстрее на 20%, а таймеры терпения клиентов длиннее на 15%.'},
+  {id:'pipette',  name:'Авто-пипетка',         icon:'💉', tag:'бесплатные капли',desc:'Каждые 5 тиков добавляет бесплатную нужную каплю прямо во флакон.'},
+  {id:'resonance',name:'Алхимический резонанс',icon:'🔔', tag:'рывок',         desc:'При сдаче заказа экстракторы работают на 30% быстрее 12 секунд.'},
+  {id:'thick',    name:'Толстая трубка',       icon:'🛠️', tag:'производство',  desc:'Экстракторы рождают капли на 15% чаще.'},
+  {id:'gilded',   name:'Позолоченный флакон',  icon:'🏺', tag:'монеты',        desc:'Награды за заказы +30% монет.'},
+  {id:'soft',     name:'Мягкий восковой стол', icon:'🕯️', tag:'страховка',     desc:'Разбитая капля возвращает +3 🪙 (воск смягчает падение).'},
+  {id:'patient',  name:'Запас терпения',       icon:'❤️', tag:'репутация',     desc:'+1 ❤️ репутации сейчас, и все будущие таймеры терпения +15%.', max:3},
+  {id:'frugal',   name:'Бережливый алхимик',   icon:'♻️', tag:'перестройка',   desc:'Снос модуля возвращает полную стоимость, а не 50%.', max:1},
+];
+
+/* ================================================================
+   ЗВУК (Web Audio, полностью процедурный)
+   ================================================================ */
+let AC=null, masterGain=null, noiseBuf=null, muted=false;
+const PENT=[523.25,587.33,659.25,783.99,880.0,1046.5,1174.7,1318.5];
+function ensureAudio(){
+  if(AC){ if(AC.state==='suspended') AC.resume(); return; }
+  try{
+    AC=new (window.AudioContext||window.webkitAudioContext)();
+    const comp=AC.createDynamicsCompressor();
+    comp.threshold.value=-18; comp.ratio.value=6;
+    masterGain=AC.createGain(); masterGain.gain.value=muted?0:0.9;
+    masterGain.connect(comp); comp.connect(AC.destination);
+    noiseBuf=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);
+    const d=noiseBuf.getChannelData(0);
+    for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
+    startAmbient();
+    document.getElementById('toast').classList.remove('show');
+  }catch(e){ AC=null; }
+}
+function tone(freq,{type='sine',dur=0.25,vol=0.3,slideTo=null,delay=0}={}){
+  if(!AC||muted) return;
+  const t=AC.currentTime+delay;
+  const o=AC.createOscillator(), g=AC.createGain();
+  o.type=type; o.frequency.setValueAtTime(freq,t);
+  if(slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(20,slideTo),t+dur);
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(vol,t+0.008);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  o.connect(g); g.connect(masterGain); o.start(t); o.stop(t+dur+0.05);
+}
+function noiseHit(dur=0.2,vol=0.3,freq=1200,type='lowpass',delay=0){
+  if(!AC||muted||!noiseBuf) return;
+  const t=AC.currentTime+delay;
+  const src=AC.createBufferSource(); src.buffer=noiseBuf; src.loop=true;
+  const f=AC.createBiquadFilter(); f.type=type; f.frequency.value=freq;
+  const g=AC.createGain();
+  g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  src.connect(f); f.connect(g); g.connect(masterGain);
+  src.start(t); src.stop(t+dur+0.05);
+}
+function startAmbient(){
+  if(!AC) return;
+  const g=AC.createGain(); g.gain.value=0.035;
+  const f=AC.createBiquadFilter(); f.type='lowpass'; f.frequency.value=420;
+  [130.81,196.0,261.63].forEach((fr,i)=>{
+    const o=AC.createOscillator(); o.type='sine'; o.frequency.value=fr;
+    const og=AC.createGain(); og.gain.value=i===2?0.35:0.6;
+    o.connect(og); og.connect(f); o.start();
+  });
+  const lfo=AC.createOscillator(), lg=AC.createGain();
+  lfo.frequency.value=0.07; lg.gain.value=140; lfo.connect(lg); lg.connect(f.frequency); lfo.start();
+  f.connect(g); g.connect(masterGain);
+}
+const sClick =()=>tone(700,{type:'triangle',dur:0.07,vol:0.12});
+const sPlace =()=>{ tone(240,{type:'triangle',dur:0.1,vol:0.3,slideTo:160}); noiseHit(0.07,0.16,2400,'highpass'); };
+const sRotate=()=>tone(520,{type:'sine',dur:0.09,vol:0.14,slideTo:760});
+const sBad   =()=>tone(170,{type:'square',dur:0.16,vol:0.14,slideTo:110});
+const sDemo  =()=>{ noiseHit(0.28,0.35,1100); tone(150,{type:'sine',dur:0.28,vol:0.3,slideTo:60}); };
+const sSpawn =()=>tone(rand(620,700),{type:'sine',dur:0.09,vol:0.05,slideTo:900});
+const sTick  =()=>tone(980,{type:'sine',dur:0.05,vol:0.045});
+const sPluck =step=>{ const f=PENT[clamp(step,0,PENT.length-1)]; tone(f,{type:'triangle',dur:0.4,vol:0.22}); tone(f*2,{type:'sine',dur:0.22,vol:0.07}); };
+const sSplat =()=>{ noiseHit(0.2,0.4,850); tone(210,{type:'sine',dur:0.24,vol:0.28,slideTo:70}); };
+const sMix   =()=>{ for(let i=0;i<6;i++) tone(180+Math.random()*260,{type:'sine',dur:0.16,vol:0.18,slideTo:420+Math.random()*300,delay:i*0.05}); noiseHit(0.35,0.1,600); };
+const sCoin  =()=>{ tone(1320,{type:'square',dur:0.09,vol:0.1}); tone(1760,{type:'square',dur:0.16,vol:0.1,delay:0.06}); };
+const sFail  =()=>{ tone(220,{type:'sawtooth',dur:0.5,vol:0.16,slideTo:98}); noiseHit(0.4,0.12,500); };
+const sComplete=()=>{ [0,2,4,5,6].forEach((s,i)=>tone(PENT[s],{type:'triangle',dur:0.5,vol:0.22,delay:i*0.09})); sCoin(); tone(2093,{type:'sine',dur:0.6,vol:0.08,delay:0.4}); };
+const sDraft =()=>{ [4,5,6].forEach((s,i)=>tone(PENT[s],{type:'sine',dur:0.6,vol:0.16,delay:i*0.11})); };
+
+/* ================================================================
+   СЦЕНА
+   ================================================================ */
+const container=document.getElementById('scene-container');
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.12;
+container.appendChild(renderer.domElement);
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x1d1107);
+scene.fog=new THREE.Fog(0x1d1107,18,42);
+const world=new THREE.Group(); scene.add(world); /* shake двигает мир */
+
+const camera=new THREE.PerspectiveCamera(46,innerWidth/innerHeight,0.1,120);
+camera.position.set(7.6,9.0,7.6);
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.target.set(0,0,0.25);
+controls.enableDamping=true; controls.dampingFactor=0.08;
+controls.enablePan=false;
+controls.minDistance=6.5; controls.maxDistance=19;
+controls.maxPolarAngle=Math.PI*0.36; controls.minPolarAngle=Math.PI*0.14;
+controls.mouseButtons={LEFT:THREE.MOUSE.ROTATE,MIDDLE:THREE.MOUSE.DOLLY,RIGHT:THREE.MOUSE.ROTATE};
+controls.touches={ONE:THREE.TOUCH.ROTATE,TWO:THREE.TOUCH.DOLLY_ROTATE};
+
+/* Свет */
+scene.add(new THREE.HemisphereLight(0xffe2b8,0x4a2a14,0.95));
+const sun=new THREE.DirectionalLight(0xffd9a0,2.4);
+sun.position.set(6,11,4); sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-8; sun.shadow.camera.right=8;
+sun.shadow.camera.top=8; sun.shadow.camera.bottom=-8;
+sun.shadow.camera.far=30; sun.shadow.bias=-0.0004; sun.shadow.normalBias=0.02;
+scene.add(sun);
+const glowLight=new THREE.PointLight(0xff9a3c,12,14,1.8);
+glowLight.position.set(-4.5,2.6,3.5); scene.add(glowLight);
+
+/* Постобработка: bloom + OutputPass в конце */
+const composer=new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene,camera));
+const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),0.45,0.4,0.85);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+/* ---------------- Материалы и геометрия ---------------- */
+const MAT={
+  copper:new THREE.MeshStandardMaterial({color:0xb87333,metalness:0.85,roughness:0.28}),
+  copperDark:new THREE.MeshStandardMaterial({color:0x7a4a22,metalness:0.8,roughness:0.4}),
+  brass:new THREE.MeshStandardMaterial({color:0xc9a24b,metalness:0.9,roughness:0.26}),
+  iron:new THREE.MeshStandardMaterial({color:0x3a3f46,metalness:0.7,roughness:0.5}),
+  woodDark:new THREE.MeshStandardMaterial({color:0x5a3a1e,roughness:0.85,metalness:0.05}),
+  goldEm:new THREE.MeshStandardMaterial({color:0x8a6420,emissive:0xffc23c,emissiveIntensity:1.5,roughness:0.3,metalness:0.4}),
+  glass:new THREE.MeshPhysicalMaterial({color:0xd6f2f8,transparent:true,opacity:0.3,roughness:0.08,metalness:0,clearcoat:0.7,depthWrite:false}),
+  glassGreen:new THREE.MeshPhysicalMaterial({color:0xbdeecf,transparent:true,opacity:0.32,roughness:0.1,metalness:0,clearcoat:0.6,depthWrite:false}),
+  cork:new THREE.MeshStandardMaterial({color:0xc9a06a,roughness:0.95}),
+  parchment:new THREE.MeshStandardMaterial({color:0xf0dfae,roughness:0.9}),
+  debugIn:new THREE.MeshBasicMaterial({color:0xff5555}),
+  debugOut:new THREE.MeshBasicMaterial({color:0x51ff7a}),
+  debugUni:new THREE.MeshBasicMaterial({color:0xc07bff}),
+};
+const dropMats={};
+for(const k in ESS){
+  const e=ESS[k];
+  dropMats[k]=new THREE.MeshStandardMaterial({color:e.color,emissive:e.color,emissiveIntensity:1.35,roughness:0.15,metalness:0.1});
+}
+let softTex=null;
+function getSoftTex(){
+  if(softTex) return softTex;
+  const c=document.createElement('canvas'); c.width=c.height=64;
+  const g=c.getContext('2d');
+  const gr=g.createRadialGradient(32,32,2,32,32,30);
+  gr.addColorStop(0,'rgba(255,255,255,1)'); gr.addColorStop(0.45,'rgba(255,255,255,.55)'); gr.addColorStop(1,'rgba(255,255,255,0)');
+  g.fillStyle=gr; g.fillRect(0,0,64,64);
+  softTex=new THREE.CanvasTexture(c); return softTex;
+}
+function mesh(geo,mat,x=0,y=0,z=0){
+  const m=new THREE.Mesh(geo,mat); m.position.set(x,y,z);
+  m.castShadow=true; m.receiveShadow=true; return m;
+}
+function tubeBetween(a,b,r,mat){
+  const dir=new THREE.Vector3().subVectors(b,a);
+  const len=dir.length();
+  const m=mesh(new THREE.CylinderGeometry(r,r,len,10),mat);
+  m.position.copy(a).addScaledVector(dir,0.5);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());
+  return m;
+}
+function arrowCone(mat,r=0.085,h=0.24){
+  const m=new THREE.Mesh(new THREE.ConeGeometry(r,h,12),mat);
+  m.castShadow=false; return m;
+}
+function pointCone(m,vx,vy,vz){
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(vx,vy,vz).normalize());
+}
+/* Стрелка в локальных осях модуля: dirIdx 0=+X,1=+Z,2=-X,3=-Z (локально) */
+function localArrow(mat,dirIdx,x,y,z,r=0.085,h=0.24){
+  const a=arrowCone(mat,r,h); a.position.set(x,y,z);
+  const v=[[1,0,0],[0,0,1],[-1,0,0],[0,0,-1]][dirIdx];
+  pointCone(a,v[0],v[1],v[2]); return a;
+}
+
+/* ---------------- Текстура дерева стола ---------------- */
+function woodTexture(){
+  const c=document.createElement('canvas'); c.width=c.height=1024;
+  const g=c.getContext('2d');
+  g.fillStyle='#8a5a33'; g.fillRect(0,0,1024,1024);
+  for(let i=0;i<140;i++){
+    const y=Math.random()*1024, dark=Math.random()<0.55;
+    g.strokeStyle=dark?`rgba(70,40,16,${rand(0.08,0.3)})`:`rgba(214,164,106,${rand(0.06,0.22)})`;
+    g.lineWidth=rand(1,5); g.beginPath();
+    for(let x=0;x<=1024;x+=32) g.lineTo(x,y+Math.sin(x*0.01+i)*6+rand(-2,2));
+    g.stroke();
+  }
+  for(let i=0;i<9;i++){ /* сучки */
+    const x=Math.random()*1024,y=Math.random()*1024;
+    for(let r=3;r<rand(14,30);r+=4){
+      g.strokeStyle='rgba(60,34,12,.35)'; g.lineWidth=1.6;
+      g.beginPath(); g.ellipse(x,y,r*1.8,r,0.2,0,TAU); g.stroke();
+    }
+  }
+  /* доски */
+  g.fillStyle='rgba(40,22,6,.5)';
+  for(let y=0;y<1024;y+=256) g.fillRect(0,y,1024,3);
+  const t=new THREE.CanvasTexture(c);
+  t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(2,2);
+  t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=4;
+  return t;
+}
+function recipeParchmentTexture(){
+  const c=document.createElement('canvas'); c.width=512; c.height=300;
+  const g=c.getContext('2d');
+  g.fillStyle='#ecd9a4'; g.fillRect(0,0,512,300);
+  g.strokeStyle='#a97e2f'; g.lineWidth=6; g.strokeRect(10,10,492,280);
+  g.fillStyle='#5a3a12'; g.font='bold 30px Georgia'; g.textAlign='center';
+  g.fillText('Рецепты смешения',256,52);
+  g.font='23px Georgia'; g.textAlign='left';
+  const lines=[['🌹 Роза + 🍋 Бергамот','#b35c00','→ 🍯 Янтарь'],
+               ['🌹 Роза + 🪵 Уд','#a31046','→ 🌸 Бархатная роза'],
+               ['🍋 Бергамот + 🪵 Уд','#4d7a2e','→ 🍃 Дымный лес']];
+  lines.forEach((L,i)=>{
+    g.fillStyle='#4a2e0e'; g.fillText(L[0],34,118+i*56);
+    g.fillStyle=L[1]; g.font='bold 24px Georgia'; g.fillText(L[2],330,118+i*56); g.font='23px Georgia';
+  });
+  g.font='italic 19px Georgia'; g.fillStyle='#7a5518';
+  g.fillText('Две капли в котле — один составной аромат.',34,272);
+  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return t;
+}
+
+/* ---------------- Сцена: комната, стол, поле, декор ---------------- */
+const tileMatsOak=[0xb07d4f,0xa87544,0xbb8757].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:0.8}));
+const tileMatsSlate=[0x5a6570,0x525d68].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:0.65,metalness:0.15}));
+const tileMeshes=[];
+function buildRoom(){
+  const floor=mesh(new THREE.PlaneGeometry(60,60),new THREE.MeshStandardMaterial({color:0x241610,roughness:1}),0,-0.85,0);
+  floor.rotation.x=-Math.PI/2; floor.castShadow=false; world.add(floor);
+  /* тёплое свечение-сprite позади диорамы */
+  const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:getSoftTex(),color:0xff9a3c,transparent:true,opacity:0.34,depthWrite:false}));
+  glow.scale.set(22,13,1); glow.position.set(0,3.4,-7); world.add(glow);
+
+  const tableMat=new THREE.MeshStandardMaterial({map:woodTexture(),roughness:0.75});
+  const top=mesh(new THREE.BoxGeometry(11.6,0.5,11.6),tableMat,0,-0.25,0);
+  world.add(top);
+  const trim=mesh(new THREE.BoxGeometry(11.9,0.14,11.9),MAT.woodDark,0,-0.08,0);
+  world.add(trim);
+  [[-5.2,-5.2],[5.2,-5.2],[-5.2,5.2],[5.2,5.2]].forEach(([x,z])=>{
+    world.add(mesh(new THREE.BoxGeometry(0.55,1.5,0.55),MAT.woodDark,x,-1.1,z));
+  });
+
+  /* поле 7×7: чередование дуба и сланца */
+  const tileGeo=new THREE.BoxGeometry(CELL*0.9,0.18,CELL*0.9);
+  for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){
+    const slate=(x+y)%2===1;
+    const mat=slate?tileMatsSlate[(x*3+y)%2]:tileMatsOak[(x+y*2)%3];
+    const t=mesh(tileGeo,mat,GX(x),TILE_TOP-0.09,GZ(y));
+    t.userData.cell={x,y}; world.add(t); tileMeshes.push(t);
+  }
+  /* латунная рамка поля */
+  const ext=COLS*CELL+0.24, fh=0.16;
+  [[0,-ext/2,ext,fh],[0,ext/2,ext,fh]].forEach(([x,z,w,d])=>world.add(mesh(new THREE.BoxGeometry(w,0.22,d),MAT.brass,x,TILE_TOP+0.02,z)));
+  [[-ext/2,0],[ext/2,0]].forEach(([x,z])=>world.add(mesh(new THREE.BoxGeometry(fh,0.22,ext),MAT.brass,x,TILE_TOP+0.02,z)));
+  [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([sx,sz])=>{
+    world.add(mesh(new THREE.SphereGeometry(0.13,14,12),MAT.brass,sx*ext/2,TILE_TOP+0.12,sz*ext/2));
+  });
+}
+function makeBottle(color,h=0.65){
+  const g=new THREE.Group();
+  const glassMat=new THREE.MeshPhysicalMaterial({color:0xdff4f8,transparent:true,opacity:0.28,roughness:0.08,depthWrite:false});
+  const body=mesh(new THREE.CylinderGeometry(0.17,0.19,h,14),glassMat,0,h/2,0); body.castShadow=false;
+  const liq=mesh(new THREE.CylinderGeometry(0.145,0.16,h*0.62,14),
+    new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:0.5,roughness:0.3}),0,h*0.34,0);
+  liq.castShadow=false;
+  const neck=mesh(new THREE.CylinderGeometry(0.07,0.1,0.18,12),glassMat,0,h+0.08,0); neck.castShadow=false;
+  const cork=mesh(new THREE.CylinderGeometry(0.075,0.09,0.16,12),MAT.cork,0.02,h+0.22,0);
+  cork.rotation.z=0.16;
+  g.add(body,liq,neck,cork); return g;
+}
+function makeLavender(){
+  const g=new THREE.Group();
+  const stem=mesh(new THREE.CylinderGeometry(0.015,0.025,0.85,6),new THREE.MeshStandardMaterial({color:0x5d7a3a,roughness:0.9}),0,0.42,0);
+  g.add(stem);
+  const budMat=new THREE.MeshStandardMaterial({color:0x8a6fd6,roughness:0.7});
+  for(let i=0;i<7;i++){
+    const b=mesh(new THREE.SphereGeometry(0.05,8,8),budMat,(i%2?0.05:-0.05),0.72+i*0.07,(i%3-1)*0.04);
+    b.scale.y=1.5; g.add(b);
+  }
+  return g;
+}
+function makeCitrus(){
+  const g=new THREE.Group();
+  const rind=mesh(new THREE.CylinderGeometry(0.27,0.27,0.07,20),new THREE.MeshStandardMaterial({color:0xff9f1c,roughness:0.55}),0,0.035,0);
+  const flesh=mesh(new THREE.CylinderGeometry(0.225,0.225,0.075,20),new THREE.MeshStandardMaterial({color:0xffd23f,roughness:0.5}),0,0.04,0);
+  g.add(rind,flesh);
+  for(let i=0;i<3;i++){
+    const seg=mesh(new THREE.BoxGeometry(0.42,0.012,0.035),MAT.parchment,0,0.082,0);
+    seg.rotation.y=i*Math.PI/3; seg.castShadow=false; g.add(seg);
+  }
+  return g;
+}
+function buildProps(){
+  const place=(obj,x,z,ry=0)=>{ obj.position.set(x,0,z); obj.rotation.y=ry; world.add(obj); };
+  [[-5.05,-4.5,0xff5d8f,0.7],[-4.55,-4.95,0x7fb069,0.55],[-5.15,-3.8,0xffd23f,0.6],
+   [4.9,-4.8,0xd81159,0.75],[5.15,-4.1,0x51c4d8,0.5],[4.6,4.95,0xff8c1a,0.62]].forEach(([x,z,c,h])=>place(makeBottle(c,h),x,z,rand(0,TAU)));
+  [[-4.7,4.7,0.4],[-4.35,4.95,-0.3],[5.0,4.6,0.9]].forEach(([x,z,t])=>{
+    const l=makeLavender(); l.rotation.z=t; place(l,x,z,rand(0,TAU));
+  });
+  [[-5.0,1.5],[5.1,1.2],[-4.6,-1.8]].forEach(([x,z])=>place(makeCitrus(),x,z,rand(0,TAU)));
+  /* латунные гирьки */
+  const weights=new THREE.Group();
+  [[0.24,0.16],[0.19,0.34],[0.14,0.5]].forEach(([r,y])=>weights.add(mesh(new THREE.CylinderGeometry(r,r*1.08,0.17,18),MAT.brass,0,y,0)));
+  const handle=mesh(new THREE.TorusGeometry(0.1,0.028,8,16,Math.PI),MAT.brass,0,0.62,0);
+  weights.add(handle); place(weights,5.05,-1.7);
+  /* пергамент с рецептами */
+  const paper=new THREE.Group();
+  const sheet=mesh(new THREE.BoxGeometry(1.7,0.03,1.05),MAT.parchment,0,0.015,0);
+  const face=new THREE.Mesh(new THREE.PlaneGeometry(1.62,0.97),
+    new THREE.MeshStandardMaterial({map:recipeParchmentTexture(),roughness:0.9}));
+  face.rotation.x=-Math.PI/2; face.position.y=0.035; face.receiveShadow=true;
+  paper.add(sheet,face); place(paper,-4.85,3.1,0.5);
+  /* стопка книг */
+  const book=new THREE.Group();
+  [[0.85,0.12,0x7a2e2e],[0.75,0.1,0x2e4a7a],[0.65,0.09,0x4a6b2e]].forEach(([w,h,c],i)=>{
+    const b=mesh(new THREE.BoxGeometry(w,h,w*0.72),new THREE.MeshStandardMaterial({color:c,roughness:0.8}),0,0.06+i*0.12,0);
+    b.rotation.y=i*0.35; book.add(b);
+  });
+  place(book,4.85,3.35,0.3);
+}
+buildRoom(); buildProps();
+
+/* ---------------- Подсветка клетки и призрак ---------------- */
+const hoverFrame=new THREE.Group();
+{
+  const gm=new THREE.MeshStandardMaterial({color:0x8a6420,emissive:0xffc23c,emissiveIntensity:1.6});
+  const L=CELL*0.96,t=0.07;
+  [[0,-L/2,L,t],[0,L/2,L,t],[-L/2,0,t,L],[L/2,0,t,L]].forEach(([x,z,w,d])=>{
+    const b=new THREE.Mesh(new THREE.BoxGeometry(w,0.05,d),gm);
+    b.position.set(x,0,z); hoverFrame.add(b);
+  });
+  hoverFrame.userData.mat=gm; hoverFrame.visible=false; hoverFrame.position.y=TILE_TOP+0.03;
+  world.add(hoverFrame);
+}
+
+/* ================================================================
+   МОДЕЛИ МОДУЛЕЙ (локально: +X — базовое направление выхода)
+   ================================================================ */
+function buildExtractor(essKey){
+  const ess=ESS[essKey];
+  const g=new THREE.Group();
+  /* горелка */
+  g.add(mesh(new THREE.CylinderGeometry(0.36,0.42,0.12,20),MAT.iron,0,0.06,0));
+  const flame=new THREE.Mesh(new THREE.ConeGeometry(0.15,0.3,12),
+    new THREE.MeshStandardMaterial({color:0x3a1500,emissive:0xff7b1c,emissiveIntensity:2.2}));
+  flame.position.y=0.24; g.add(flame);
+  /* пузатый медный куб (профиль-латте) */
+  const pts=[[0.02,0],[0.27,0.02],[0.38,0.16],[0.37,0.34],[0.24,0.48],[0.17,0.54]]
+    .map(p=>new THREE.Vector2(p[0],p[1]));
+  const pot=mesh(new THREE.LatheGeometry(pts,26),MAT.copper,0,0.3,0);
+  g.add(pot);
+  const ring=mesh(new THREE.TorusGeometry(0.3,0.035,10,24),MAT.copperDark,0,0.36,0);
+  ring.rotation.x=Math.PI/2; g.add(ring);
+  /* стеклянный колпак с эссенцией */
+  const dome=mesh(new THREE.SphereGeometry(0.27,20,14,0,TAU,0,Math.PI*0.62),MAT.glass,0,0.82,0);
+  dome.castShadow=false; g.add(dome);
+  const inner=mesh(new THREE.SphereGeometry(0.17,16,12),
+    new THREE.MeshStandardMaterial({color:ess.color,emissive:ess.color,emissiveIntensity:0.9,roughness:0.25}),0,0.8,0);
+  inner.scale.y=0.75; g.add(inner);
+  g.add(mesh(new THREE.CylinderGeometry(0.19,0.21,0.07,18),MAT.brass,0,0.84,0));
+  /* носик на восток (+X) */
+  const spout=mesh(new THREE.CylinderGeometry(0.06,0.085,0.5,12),MAT.copper,0.48,0.52,0);
+  spout.rotation.z=-Math.PI/2; g.add(spout);
+  const tip=mesh(new THREE.ConeGeometry(0.085,0.18,12),MAT.copperDark,0.76,0.52,0);
+  tip.rotation.z=-Math.PI/2; g.add(tip);
+  /* ручки */
+  [-1,1].forEach(s=>{
+    const h=mesh(new THREE.TorusGeometry(0.13,0.03,8,16,Math.PI),MAT.copperDark,0,0.55,s*0.36);
+    h.rotation.y=Math.PI/2; h.rotation.z=s>0?0:Math.PI; g.add(h);
+  });
+  /* самоцвет-подсказка цвета спереди */
+  const gem=new THREE.Mesh(new THREE.OctahedronGeometry(0.09),
+    new THREE.MeshStandardMaterial({color:ess.color,emissive:ess.color,emissiveIntensity:1.8}));
+  gem.position.set(0,0.58,0.39); g.add(gem);
+  g.userData={flame,gem,inner};
+  return g;
+}
+function buildFlask(){
+  const g=new THREE.Group();
+  g.add(mesh(new THREE.CylinderGeometry(0.31,0.34,0.09,8),MAT.brass,0,0.045,0));
+  const bodyGeo=new THREE.CylinderGeometry(0.2,0.27,0.64,8);
+  const body=mesh(bodyGeo,MAT.glass,0,0.42,0); body.castShadow=false; g.add(body);
+  /* жидкость: цилиндр с якорем внизу, высота = scale.y */
+  const liqGeo=new THREE.CylinderGeometry(0.185,0.225,1,14); liqGeo.translate(0,0.5,0);
+  const liqMat=new THREE.MeshStandardMaterial({color:0xff5d8f,emissive:0xff5d8f,emissiveIntensity:0.55,transparent:true,opacity:0.92});
+  const liquid=new THREE.Mesh(liqGeo,liqMat);
+  liquid.position.y=0.13; liquid.scale.y=0.001; liquid.castShadow=false; g.add(liquid);
+  const shoulder=mesh(new THREE.CylinderGeometry(0.09,0.2,0.18,8),MAT.glass,0,0.83,0); shoulder.castShadow=false; g.add(shoulder);
+  g.add(mesh(new THREE.CylinderGeometry(0.095,0.095,0.16,12),MAT.glass,0,0.99,0));
+  const band=mesh(new THREE.TorusGeometry(0.235,0.025,8,8),MAT.brass,0,0.68,0);
+  band.rotation.x=Math.PI/2; g.add(band);
+  const lid=new THREE.Group(); lid.position.y=1.07;
+  lid.add(mesh(new THREE.CylinderGeometry(0.13,0.145,0.15,12),MAT.brass,0,0.07,0));
+  lid.add(mesh(new THREE.SphereGeometry(0.075,12,10),MAT.brass,0,0.2,0));
+  g.add(lid);
+  g.userData={liquid,liqMat,lid};
+  return g;
+}
+function tubeAlongX(len,r,mat){
+  const m=mesh(new THREE.CylinderGeometry(r,r,len,14),mat);
+  m.rotation.z=Math.PI/2; return m;
+}
+function buildChute(){
+  const g=new THREE.Group();
+  g.add(mesh(new THREE.BoxGeometry(1.0,0.09,0.54),MAT.woodDark,0,0.045,0));
+  [-1,1].forEach(s=>g.add(mesh(new THREE.BoxGeometry(1.0,0.15,0.06),MAT.brass,0,0.13,s*0.25)));
+  const tube=tubeAlongX(0.94,0.155,MAT.glass); tube.position.y=0.27; tube.castShadow=false; g.add(tube);
+  [-0.42,0.42].forEach(x=>g.add(mesh(new THREE.BoxGeometry(0.08,0.2,0.4),MAT.copperDark,x,0.16,0)));
+  const arrow=localArrow(MAT.goldEm,0,0.22,0.52,0,0.09,0.26); g.add(arrow);
+  /* колёсики-шестерёнки по бокам */
+  const wheels=[];
+  [-0.28,0.28].forEach(x=>[-1,1].forEach(s=>{
+    const holder=new THREE.Group(); holder.position.set(x,0.17,s*0.32);
+    const disc=mesh(new THREE.CylinderGeometry(0.1,0.1,0.045,14),MAT.copperDark);
+    disc.rotation.x=Math.PI/2;
+    const spoke=mesh(new THREE.BoxGeometry(0.17,0.035,0.05),MAT.brass,0,0,s*0.01);
+    holder.add(disc,spoke); g.add(holder); wheels.push(holder);
+  }));
+  g.userData={wheels};
+  return g;
+}
+function buildTurn(){
+  const g=new THREE.Group();
+  g.add(mesh(new THREE.BoxGeometry(0.86,0.09,0.86),MAT.woodDark,0,0.045,0));
+  [[-0.36,-0.36],[0.36,-0.36],[-0.36,0.36],[0.36,0.36]].forEach(([x,z])=>
+    g.add(mesh(new THREE.CylinderGeometry(0.045,0.045,0.52,10),MAT.brass,x,0.3,z)));
+  const topFrame=mesh(new THREE.BoxGeometry(0.8,0.07,0.8),MAT.brass,0,0.6,0);
+  topFrame.scale.set(1,1,1); g.add(topFrame);
+  const cube=mesh(new THREE.BoxGeometry(0.54,0.48,0.54),MAT.glass,0,0.33,0); cube.castShadow=false; g.add(cube);
+  const crystal=new THREE.Mesh(new THREE.OctahedronGeometry(0.19),
+    new THREE.MeshStandardMaterial({color:0x9be8ff,emissive:0x54c8ff,emissiveIntensity:1.5,roughness:0.2}));
+  crystal.position.y=0.33; g.add(crystal);
+  g.add(localArrow(MAT.goldEm,0,-0.34,0.72,0));         /* вход: с запада на восток */
+  g.add(localArrow(MAT.goldEm,3,0,0.72,-0.34));          /* выход: на север */
+  const spine=mesh(new THREE.BoxGeometry(0.5,0.05,0.09),MAT.goldEm,-0.12,0.11,0); spine.castShadow=false; g.add(spine);
+  g.userData={crystal};
+  return g;
+}
+function buildSplitter(){
+  const g=new THREE.Group();
+  g.add(mesh(new THREE.BoxGeometry(1.0,0.09,0.62),MAT.woodDark,0,0.045,0));
+  const tubeE=tubeAlongX(0.62,0.145,MAT.glass); tubeE.position.set(0.24,0.27,0); tubeE.castShadow=false; g.add(tubeE);
+  const branch=mesh(new THREE.CylinderGeometry(0.125,0.125,0.5,14),MAT.glass,0,0.27,-0.26);
+  branch.rotation.x=Math.PI/2; branch.castShadow=false; g.add(branch);
+  const junc=mesh(new THREE.SphereGeometry(0.19,16,12),MAT.glass,0,0.27,0); junc.castShadow=false; g.add(junc);
+  g.add(mesh(new THREE.SphereGeometry(0.1,12,10),MAT.brass,0,0.27,0));
+  g.add(localArrow(MAT.goldEm,0,0.3,0.52,0));
+  g.add(localArrow(MAT.goldEm,3,0,0.52,-0.32));
+  const lampMatA=new THREE.MeshStandardMaterial({color:0x1d3315,emissive:0x51ff7a,emissiveIntensity:0.4});
+  const lampMatB=new THREE.MeshStandardMaterial({color:0x1d3315,emissive:0x51ff7a,emissiveIntensity:0.4});
+  const lampA=new THREE.Mesh(new THREE.SphereGeometry(0.055,10,8),lampMatA); lampA.position.set(0.5,0.45,0); g.add(lampA);
+  const lampB=new THREE.Mesh(new THREE.SphereGeometry(0.055,10,8),lampMatB); lampB.position.set(0,0.45,-0.48); g.add(lampB);
+  g.userData={lampMatA,lampMatB};
+  return g;
+}
+function buildMixer(){
+  const g=new THREE.Group();
+  /* тренога */
+  for(let i=0;i<3;i++){
+    const a=i/3*TAU+0.5;
+    const foot=new THREE.Vector3(Math.cos(a)*0.42,0.02,Math.sin(a)*0.42);
+    const top=new THREE.Vector3(Math.cos(a)*0.24,0.46,Math.sin(a)*0.24);
+    g.add(tubeBetween(foot,top,0.035,MAT.copperDark));
+  }
+  g.add(mesh(new THREE.CylinderGeometry(0.3,0.22,0.1,16),MAT.copperDark,0,0.16,0));
+  const flame=new THREE.Mesh(new THREE.ConeGeometry(0.16,0.34,12),
+    new THREE.MeshStandardMaterial({color:0x3a1500,emissive:0xff7b1c,emissiveIntensity:2.4}));
+  flame.position.y=0.34; g.add(flame);
+  const flameCore=new THREE.Mesh(new THREE.ConeGeometry(0.08,0.22,10),
+    new THREE.MeshStandardMaterial({color:0x3a1500,emissive:0xffd23f,emissiveIntensity:2.4}));
+  flameCore.position.y=0.33; g.add(flameCore);
+  const rim=mesh(new THREE.TorusGeometry(0.3,0.04,10,24),MAT.brass,0,0.5,0);
+  rim.rotation.x=Math.PI/2; g.add(rim);
+  /* стеклянная колба */
+  const flaskM=mesh(new THREE.SphereGeometry(0.34,22,16),MAT.glass,0,0.72,0);
+  flaskM.scale.y=0.88; flaskM.castShadow=false; g.add(flaskM);
+  const liqMat=new THREE.MeshStandardMaterial({color:0xff5d8f,emissive:0xff5d8f,emissiveIntensity:0.7,transparent:true,opacity:0.9});
+  const liquid=mesh(new THREE.CylinderGeometry(0.25,0.19,0.07,16),liqMat,0,0.55,0);
+  liquid.castShadow=false; liquid.scale.set(0.01,1,0.01); g.add(liquid);
+  const neck=mesh(new THREE.CylinderGeometry(0.11,0.15,0.22,14),MAT.glass,0,1.08,0); neck.castShadow=false; g.add(neck);
+  /* носик на восток */
+  const spout=tubeAlongX(0.48,0.07,MAT.glass); spout.position.set(0.42,0.82,0); spout.castShadow=false; g.add(spout);
+  g.add(mesh(new THREE.TorusGeometry(0.09,0.025,8,14),MAT.brass,0.63,0.82,0)).children;
+  /* индикаторы буфера */
+  const bufDots=[];
+  [-0.13,0.13].forEach((x,i)=>{
+    const d=new THREE.Mesh(new THREE.SphereGeometry(0.045,10,8),
+      new THREE.MeshStandardMaterial({color:0x333333,emissive:0xffd75e,emissiveIntensity:0}));
+    d.position.set(x,1.24,0); d.visible=false; g.add(d); bufDots.push(d);
+  });
+  [-1,1].forEach(s=>{
+    const h=mesh(new THREE.TorusGeometry(0.12,0.028,8,16,Math.PI),MAT.copper,0,0.72,s*0.34);
+    h.rotation.y=Math.PI/2; h.rotation.z=s>0?0:Math.PI; g.add(h);
+  });
+  g.userData={flame,flameCore,liquid,liqMat,bufDots};
+  return g;
+}
+const BUILDERS={ chute:buildChute, turn:buildTurn, splitter:buildSplitter, mixer:buildMixer };
+
+/* ================================================================
+   СОСТОЯНИЕ ИГРЫ
+   ================================================================ */
+let board=[];              /* board[y][x] */
+let drops=[];              /* активные капли */
+let pending=[];            /* отложенные спавны {t,fn} */
+const stats={};
+const G={
+  coins:50, rep:3, wave:1, waveOrderIdx:0, orderNum:0,
+  order:null,            /* {type,need,filled,patience,patienceMax,reward} */
+  phase:'play',          /* play | draft | win | over */
+  userPause:false, speed:1, simTime:0,
+  tool:'chute', placementRot:0,
+  combo:0, comboTimer:0, resonance:0, autoT:0, shake:0,
+  upgrades:{},           /* id -> число стаков */
+  sbInfiniteCoins:false, sbFreeModules:false, sbInfPatience:false,
+  sbSpawnMode:false, debugOn:false,
+};
+const upCount=id=>G.upgrades[id]||0;
+function spawnInterval(essKey){
+  let v=SPAWN_INTERVAL[essKey];
+  v*=Math.pow(0.85,upCount('thick'));
+  if(G.resonance>0) v*=0.7;
+  return v;
+}
+function moveSpeedMult(){
+  return (1+0.2*upCount('catalyst'))*(G.resonance>0?1.2:1);
+}
+
+/* ---------------- Порты модулей (мировые направления) ---------------- */
+function portsOf(cell){
+  const r=cell.rot;
+  switch(cell.type){
+    case 'extractor': return {ins:[],outs:[rotDir(0,r)]};
+    case 'chute':     return {ins:[rotDir(0,r)],outs:[rotDir(0,r)]};
+    case 'turn':      return {ins:[rotDir(0,r)],outs:[rotDir(3,r)]};
+    case 'splitter':  return {ins:[rotDir(0,r)],outs:[rotDir(0,r),rotDir(3,r)]};
+    case 'mixer':     return {ins:[rotDir(0,r),rotDir(3,r)],outs:[rotDir(0,r)]};
+    case 'flask':     return {ins:[0,1,2,3],outs:[]};
+    default: return {ins:[],outs:[]};
+  }
+}
+const coneGeoDebug=new THREE.ConeGeometry(0.075,0.2,10);
+function buildDebug(cell){
+  if(cell.debugG){ cell.mesh.remove(cell.debugG); }
+  const g=new THREE.Group(); g.position.y=0.98; g.visible=G.debugOn;
+  if(cell.type==='flask') g.rotation.y=-Math.PI/4; /* компенсируем разворот модели флакона */
+  const p=portsOf(cell);
+  const uni=cell.type==='flask';
+  p.ins.forEach(d=>{
+    const c=new THREE.Mesh(coneGeoDebug,uni?MAT.debugUni:MAT.debugIn);
+    c.position.set(DIRS[d].x*0.36,0,DIRS[d].z*0.36);
+    pointCone(c,DIRS[d].x,0,DIRS[d].z); g.add(c);
+  });
+  p.outs.forEach(d=>{
+    const c=new THREE.Mesh(coneGeoDebug,MAT.debugOut);
+    c.position.set(DIRS[d].x*0.42,0.1,DIRS[d].z*0.42);
+    pointCone(c,DIRS[d].x,0,DIRS[d].z); g.add(c);
+  });
+  cell.debugG=g; cell.mesh.add(g);
+}
+
+/* ---------------- Создание / удаление клеток ---------------- */
+function cellPos(x,y){ return new THREE.Vector3(GX(x),TILE_TOP,GZ(y)); }
+function makeCell(x,y,type,rot=0,essence=null){
+  const cell={x,y,type,rot,essence,bounce:0,squash:0,seed:Math.random()*10,
+    spawnT:rand(0.3,1.2),flip:false,buffer:[],flowV:0,mesh:null,parts:{},
+    liquidLevel:0,lidJump:0,stateT:0};
+  board[y][x]=cell;
+  let grp;
+  if(type==='extractor'){ grp=buildExtractor(essence); cell.spawnT={rose:0.5,bergamot:1.1,oud:1.7}[essence]||0.8; }
+  else if(type==='flask'){ grp=buildFlask(); }
+  else grp=BUILDERS[type]();
+  grp.position.copy(cellPos(x,y));
+  grp.rotation.y=rotYForDir(rotDir(0,rot)); /* локальный +X -> мировой выход */
+  if(type==='flask') grp.rotation.y=Math.PI*0.25;
+  cell.mesh=grp; cell.parts=grp.userData||{};
+  world.add(grp);
+  buildDebug(cell);
+  return cell;
+}
+function removeCellMesh(cell){
+  if(cell.mesh){ world.remove(cell.mesh); cell.mesh=null; }
+}
+function placeModule(x,y,type,rot,free=false){
+  const def=MODULES[type];
+  if(!free && !G.sbFreeModules && !G.sbInfiniteCoins){
+    if(G.coins<def.price){ setHint(`Не хватает монет! «${def.name}» стоит ${def.price} 🪙.`); sBad(); return null; }
+    G.coins-=def.price;
+  }
+  const cell=makeCell(x,y,type,rot);
+  cell.bounce=0.0001;
+  burstFx(cellPos(x,y).setY(TILE_TOP+0.3),0xc9a24b,10,1.6);
+  if(!free) sPlace();
+  updateHUD();
+  return cell;
+}
+function demolishAt(x,y){
+  const cell=board[y]&&board[y][x];
+  if(!cell){ setHint('Здесь пусто — сносить нечего.'); return; }
+  if(cell.type==='extractor'||cell.type==='flask'){
+    setHint(cell.type==='extractor'?'Экстрактор — часть лавки, его нельзя снести.':'Флакон заказа тоже нельзя снести.');
+    sBad(); return;
+  }
+  const price=MODULES[cell.type].price;
+  const refund=upCount('frugal')>0?price:Math.floor(price*0.5);
+  if(cell.buffer&&cell.buffer.length){
+    cell.buffer.forEach(b=>burstFx(cellPos(x,y).setY(TILE_TOP+0.6),ESS[b.type].color,8,1.4));
+    logEvent(`При сносе смесителя потеряны капли: ${cell.buffer.map(b=>ESS[b.type].icon).join(' ')}`,'warn');
+  }
+  burstFx(cellPos(x,y).setY(TILE_TOP+0.3),0x9a8a70,16,2.2);
+  removeCellMesh(cell); board[y][x]=null;
+  G.coins+=refund; stats.demolished++;
+  addFloater(cellPos(x,y).setY(TILE_TOP+0.9),`+${refund} 🪙`,'#ffd75e',0.95);
+  sDemo(); logEvent(`Снесён модуль «${MODULES[cell.type].name}» (${x},${y}), возвращено ${refund} 🪙`);
+  updateHUD();
+}
+function rotateCell(cell,step){
+  if(!cell||cell.type==='flask') return false;
+  cell.rot=((cell.rot+step)%4+4)%4;
+  buildDebug(cell);
+  sRotate();
+  logEvent(`Повернут ${cellName(cell)} → выход ${dirName(portsOf(cell).outs[0])}`,'');
+  return true;
+}
+function cellName(cell){
+  if(cell.type==='extractor') return `Экстрактор ${ESS[cell.essence].name}`;
+  if(cell.type==='flask') return 'Флакон заказа';
+  return MODULES[cell.type].name;
+}
+const dirName=d=>['→ восток','↓ юг','← запад','↑ север'][d];
+
+/* ================================================================
+   ЭФФЕКТЫ: частицы, пар, кольца, кляксы, всплывающий текст
+   ================================================================ */
+function makePointPool(n,size,opacity,blending){
+  const geo=new THREE.BufferGeometry();
+  const pos=new Float32Array(n*3).fill(-99);
+  const col=new Float32Array(n*3);
+  geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  geo.setAttribute('color',new THREE.BufferAttribute(col,3));
+  const mat=new THREE.PointsMaterial({size,map:getSoftTex(),vertexColors:true,transparent:true,
+    opacity,depthWrite:false,blending,sizeAttenuation:true});
+  const pts=new THREE.Points(geo,mat); pts.frustumCulled=false; world.add(pts);
+  const pool=[];
+  for(let i=0;i<n;i++) pool.push({alive:false,x:0,y:-99,z:0,vx:0,vy:0,vz:0,life:0,max:1,grav:0,drift:0});
+  return {pool,pos,col,geo,cursor:0};
+}
+const sparks=makePointPool(900,0.1,0.95,THREE.AdditiveBlending);
+const steam=makePointPool(220,0.42,0.3,THREE.NormalBlending);
+const _c=new THREE.Color();
+function spawnP(pool,p,color,count,{speed=2,life=0.7,grav=-3,up=1.6,spread=1}={}){
+  _c.set(color);
+  for(let i=0;i<count;i++){
+    const pt=pool.pool[pool.cursor]; pool.cursor=(pool.cursor+1)%pool.pool.length;
+    const a=rand(0,TAU), r=rand(0.2,1)*speed*spread;
+    pt.alive=true; pt.x=p.x+rand(-0.06,0.06); pt.y=p.y+rand(-0.04,0.06); pt.z=p.z+rand(-0.06,0.06);
+    pt.vx=Math.cos(a)*r; pt.vz=Math.sin(a)*r; pt.vy=rand(0.4,1)*up;
+    pt.life=pt.max=life*rand(0.6,1.25); pt.grav=grav; pt.drift=rand(0,TAU);
+    const idx=pool.pool.indexOf(pt);
+    pool.col[idx*3]=_c.r; pool.col[idx*3+1]=_c.g; pool.col[idx*3+2]=_c.b;
+  }
+  pool.geo.attributes.color.needsUpdate=true;
+}
+function burstFx(p,color,count=16,speed=2.4){ spawnP(sparks,p,color,count,{speed,life:0.65,grav:-4.5,up:2.2}); }
+function puffSteam(p){ spawnP(steam,p,0xcfd8dc,1,{speed:0.12,life:1.7,grav:0.15,up:0.55,spread:0.4}); }
+function updatePool(pool,dt){
+  if(dt<=0) return;
+  let any=false;
+  pool.pool.forEach((pt,i)=>{
+    if(!pt.alive) return;
+    any=true;
+    pt.life-=dt;
+    if(pt.life<=0){ pt.alive=false; pt.y=-99; }
+    else{
+      pt.vy+=pt.grav*dt;
+      pt.x+=(pt.vx+Math.sin(pt.drift+G.simTime*3)*0.12)*dt;
+      pt.z+=(pt.vz+Math.cos(pt.drift+G.simTime*2.4)*0.12)*dt;
+      pt.y+=pt.vy*dt;
+      if(pt.y<TILE_TOP+0.02&&pt.grav<0){ pt.y=TILE_TOP+0.02; pt.vy*=-0.3; pt.vx*=0.6; pt.vz*=0.6; }
+    }
+    pool.pos[i*3]=pt.x; pool.pos[i*3+1]=pt.y; pool.pos[i*3+2]=pt.z;
+  });
+  if(any) pool.geo.attributes.position.needsUpdate=true;
+}
+/* расширяющиеся кольца */
+const rings=[];
+for(let i=0;i<10;i++){
+  const m=new THREE.Mesh(new THREE.RingGeometry(0.82,1,48),
+    new THREE.MeshBasicMaterial({color:0xffc23c,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false}));
+  m.rotation.x=-Math.PI/2; m.visible=false; world.add(m);
+  rings.push({mesh:m,age:0,ttl:0.6,max:1.7});
+}
+function ringFx(p,color,max=1.7){
+  const r=rings.find(r=>!r.mesh.visible)||rings[0];
+  r.age=0; r.max=max; r.mesh.material.color.set(color);
+  r.mesh.position.set(p.x,Math.max(p.y,TILE_TOP+0.05),p.z);
+  r.mesh.visible=true;
+}
+function updateRings(dt){
+  rings.forEach(r=>{
+    if(!r.mesh.visible) return;
+    r.age+=dt; const t=r.age/r.ttl;
+    if(t>=1){ r.mesh.visible=false; return; }
+    const s=0.25+(r.max-0.25)*(1-Math.pow(1-t,3));
+    r.mesh.scale.set(s,s,s); r.mesh.material.opacity=0.8*(1-t);
+  });
+}
+/* кляксы разбитых капель */
+const blots=[];
+for(let i=0;i<36;i++){
+  const m=new THREE.Mesh(new THREE.CircleGeometry(1,20),
+    new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,depthWrite:false}));
+  m.rotation.x=-Math.PI/2; m.visible=false; m.renderOrder=2; world.add(m);
+  blots.push({mesh:m,age:0,ttl:5,sx:0.2,sy:0.15});
+}
+function blotFx(p,color){
+  const b=blots.find(b=>!b.mesh.visible)||blots[0];
+  const inside=Math.abs(p.x)<=HALF+0.4&&Math.abs(p.z)<=HALF+0.4;
+  b.mesh.position.set(p.x,(inside?TILE_TOP:0)+0.015,p.z);
+  b.mesh.material.color.set(color);
+  b.mesh.rotation.z=rand(0,TAU);
+  b.sx=rand(0.17,0.3); b.sy=b.sx*rand(0.55,0.85);
+  b.age=0; b.mesh.visible=true; b.mesh.scale.set(0.01,0.01,1);
+}
+function updateBlots(dt){
+  blots.forEach(b=>{
+    if(!b.mesh.visible) return;
+    b.age+=dt;
+    const pop=clamp(b.age/0.16,0,1), back=1+2.2*Math.pow(pop-1,3)+1.2*Math.pow(pop-1,2);
+    const s=Math.max(0.01,back);
+    b.mesh.scale.set(b.sx*s,b.sy*s,1);
+    b.mesh.material.opacity=b.age>4?0.82*(1-(b.age-4)):0.82;
+    if(b.age>=b.ttl) b.mesh.visible=false;
+  });
+}
+/* всплывающий HTML-текст */
+const floaterPool=[];
+{
+  const wrap=document.getElementById('floaters');
+  for(let i=0;i<26;i++){
+    const el=document.createElement('div'); el.className='floatText'; wrap.appendChild(el);
+    floaterPool.push({el,pos:new THREE.Vector3(),age:0,ttl:1.3,scale:1,active:false});
+  }
+}
+function addFloater(p,text,color='#ffe9b0',scale=1,ttl=1.3){
+  const f=floaterPool.find(f=>!f.active)||floaterPool[0];
+  f.active=true; f.age=0; f.ttl=ttl; f.scale=scale;
+  f.pos.copy(p); f.el.textContent=text; f.el.style.color=color; f.el.style.opacity='1';
+}
+const _v=new THREE.Vector3();
+function updateFloaters(dt){
+  floaterPool.forEach(f=>{
+    if(!f.active) return;
+    f.age+=dt; f.pos.y+=dt*0.55;
+    if(f.age>=f.ttl){ f.active=false; f.el.style.opacity='0'; return; }
+    _v.copy(f.pos).project(camera);
+    if(_v.z>1){ f.el.style.opacity='0'; return; }
+    const x=(_v.x*0.5+0.5)*innerWidth, y=(-_v.y*0.5+0.5)*innerHeight;
+    f.el.style.transform=`translate(-50%,-50%) translate(${x.toFixed(1)}px,${y.toFixed(1)}px) scale(${f.scale})`;
+    f.el.style.opacity=String(clamp(1.4-f.age/f.ttl,0,1));
+  });
+}
+
+/* ================================================================
+   КАПЛИ: спавн, движение по тикам 0.6с с интерполяцией, прибытие
+   ================================================================ */
+const dropGeo=new THREE.SphereGeometry(0.155,18,14);
+const dropSparkGeo=new THREE.OctahedronGeometry(0.055);
+const goldSparkMat=new THREE.MeshStandardMaterial({color:0x8a6420,emissive:0xffd75e,emissiveIntensity:2});
+const highlightGeo=new THREE.SphereGeometry(0.05,8,8);
+const highlightMat=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.85});
+function makeDropMesh(type){
+  const g=new THREE.Group();
+  const core=new THREE.Mesh(dropGeo,dropMats[type]); core.castShadow=true; g.add(core);
+  const hl=new THREE.Mesh(highlightGeo,highlightMat); hl.position.set(0.055,0.08,0.045); hl.castShadow=false; g.add(hl);
+  if(!ESS[type].base){
+    for(let i=0;i<2;i++){
+      const s=new THREE.Mesh(dropSparkGeo,goldSparkMat);
+      s.position.set(i?0.14:-0.13,i?0.1:-0.05,i?-0.08:0.12); g.add(s);
+    }
+  }
+  g.userData.core=core;
+  return g;
+}
+function travelPos(x,y,heading){
+  const nx=x+DIRS[heading].x, ny=y+DIRS[heading].z;
+  return {nx,ny,pos:new THREE.Vector3(GX(nx),TRAVEL_Y,GZ(ny))};
+}
+function spawnDropAtCell(x,y,type,heading,opts={}){
+  const from=cellPos(x,y); from.y=TRAVEL_Y;
+  const {nx,ny,pos}=travelPos(x,y,heading);
+  const lane=opts.lane!==undefined?opts.lane:rand(-0.055,0.055);
+  const perp=new THREE.Vector3(-DIRS[heading].z,0,DIRS[heading].x);
+  const off=perp.clone().multiplyScalar(lane);
+  const mesh=makeDropMesh(type);
+  mesh.position.copy(from).add(off);
+  world.add(mesh);
+  const drop={type,mesh,heading,fromPos:from.clone().add(off),toPos:pos.clone().add(off),
+    toX:nx,toY:ny,t:0,dur:TICK/moveSpeedMult(),trail:opts.trail||0,lane,bubbleT:0,dead:false};
+  drops.push(drop);
+  return drop;
+}
+function beginLeg(drop,x,y,heading){
+  const from=cellPos(x,y); from.y=TRAVEL_Y;
+  const {nx,ny,pos}=travelPos(x,y,heading);
+  const perp=new THREE.Vector3(-DIRS[heading].z,0,DIRS[heading].x);
+  const off=perp.multiplyScalar(drop.lane);
+  drop.heading=heading;
+  drop.fromPos.copy(from).add(off);
+  drop.toPos.copy(pos).add(off);
+  drop.toX=nx; drop.toY=ny; drop.t=0;
+  drop.dur=TICK/moveSpeedMult();
+  drop.mesh.position.copy(drop.fromPos);
+}
+function removeDrop(drop){
+  world.remove(drop.mesh); drop.dead=true;
+}
+function splatDrop(drop,reason,showBlot=true){
+  stats.broken++;
+  G.combo=0; G.comboTimer=0;
+  const p=drop.mesh.position.clone();
+  burstFx(p,ESS[drop.type].color,20,2.2);
+  if(showBlot) blotFx(p,ESS[drop.type].color);
+  ringFx(p,ESS[drop.type].color,0.9);
+  if(reason) addFloater(p.clone().add(new THREE.Vector3(0,0.35,0)),reason,ESS[drop.type].css,0.95,1.15);
+  sSplat();
+  logEvent(`${ESS[drop.type].icon} Капля разбилась (${reason||'упала на стол'})`,'bad');
+  if(upCount('soft')>0){
+    const refund=3*upCount('soft');
+    G.coins+=refund;
+    addFloater(p.clone().add(new THREE.Vector3(0,0.75,0)),`+${refund} 🪙 воск`,'#ffd75e',0.85);
+    updateHUD();
+  }
+  removeDrop(drop);
+}
+/* Прибытие капли в клетку: возвращает направление выхода или null (капля поглощена) */
+function arriveDrop(drop){
+  const x=drop.toX,y=drop.toY;
+  if(!inBoard(x,y)){
+    splatDrop(drop,'улетела за край стола 🥀');
+    return;
+  }
+  const cell=board[y][x];
+  if(!cell){ splatDrop(drop,'упала на пустую плитку 🥀'); return; }
+  cell.flowV=1;
+  switch(cell.type){
+    case 'extractor':
+      splatDrop(drop,'упёрлась в перегонный куб 🥀'); return;
+    case 'flask':{
+      handleFlaskArrival(drop,cell); return;
+    }
+    case 'chute':{
+      const out=portsOf(cell).outs[0];
+      if(drop.heading!==out){ splatDrop(drop,'вошла в желоб сбоку 🥀'); return; }
+      drop.trail++; sTick(); beginLeg(drop,x,y,out); return;
+    }
+    case 'turn':{
+      const p=portsOf(cell);
+      if(drop.heading!==p.ins[0]){ splatDrop(drop,'призма не приняла каплю 🥀'); return; }
+      drop.trail++; sTick(); beginLeg(drop,x,y,p.outs[0]); return;
+    }
+    case 'splitter':{
+      const p=portsOf(cell);
+      if(drop.heading!==p.ins[0]){ splatDrop(drop,'разветвитель не принял каплю 🥀'); return; }
+      const out=cell.flip?p.outs[1]:p.outs[0];
+      cell.flip=!cell.flip;
+      updateSplitterLamps(cell);
+      drop.trail++; sTick(); beginLeg(drop,x,y,out); return;
+    }
+    case 'mixer':{
+      handleMixerArrival(drop,cell); return;
+    }
+  }
+}
+function updateSplitterLamps(cell){
+  if(!cell.parts.lampMatA) return;
+  cell.parts.lampMatA.emissiveIntensity=cell.flip?0.35:2.2;
+  cell.parts.lampMatB.emissiveIntensity=cell.flip?2.2:0.35;
+}
+function updateMixerVisual(cell){
+  const liq=cell.parts.liquid;
+  if(!liq) return;
+  const n=cell.buffer.length;
+  const dots=cell.parts.bufDots||[];
+  dots.forEach((d,i)=>d.visible=i<Math.min(n,2));
+  if(n===0){ liq.scale.set(0.01,1,0.01); return; }
+  const ins=portsOf(cell).ins;
+  const has0=cell.buffer.some(b=>b.heading===ins[0]), has1=cell.buffer.some(b=>b.heading===ins[1]);
+  const t=(has0&&has1)?mixTypes(cell.buffer[0].type,cell.buffer[1].type):cell.buffer[0].type;
+  cell.parts.liqMat.color.set(ESS[t].color);
+  cell.parts.liqMat.emissive.set(ESS[t].color);
+  const s=(has0&&has1)?1.05:0.72;
+  liq.scale.set(s,1,s);
+  dots.forEach((d,i)=>{
+    if(i<n){
+      d.material.emissive.set(ESS[cell.buffer[i].type].color);
+      d.material.emissiveIntensity=1.8;
+    }
+  });
+}
+function handleMixerArrival(drop,cell){
+  const p=portsOf(cell);
+  if(!p.ins.includes(drop.heading)){
+    splatDrop(drop,'смеситель принимает только слева и снизу 🥀'); return;
+  }
+  const pPos=cellPos(cell.x,cell.y).setY(TILE_TOP+0.5);
+  cell.buffer.push({type:drop.type,heading:drop.heading});
+  removeDrop(drop);
+  sTick();
+  if(cell.buffer.length>=2){
+    const [a,b]=cell.buffer; cell.buffer=[];
+    const outType=mixTypes(a.type,b.type);
+    stats.mixes++;
+    const same=a.type===b.type;
+    const txt=same?`✨ Двойная ${ESS[outType].name}!`:`${ESS[a.type].icon}+${ESS[b.type].icon} = ${ESS[outType].icon} ${ESS[outType].name}!`;
+    addFloater(pPos.clone().add(new THREE.Vector3(0,0.75,0)),txt,ESS[outType].css,1.12,1.5);
+    burstFx(pPos,ESS[outType].color,26,2.6);
+    ringFx(pPos,ESS[outType].color,1.5);
+    G.shake=Math.min(0.35,G.shake+0.13);
+    sMix();
+    logEvent(`Смешение: ${ESS[a.type].name} + ${ESS[b.type].name} → ${ESS[outType].name}`,'mix');
+    const mk=()=>{ if(board[cell.y]&&board[cell.y][cell.x]===cell) spawnDropAtCell(cell.x,cell.y,outType,p.outs[0],{trail:a.trail+b.trail}); };
+    mk();
+    if(upCount('double')>0&&Math.random()<0.25*upCount('double')){
+      pending.push({t:0.65,fn:mk});
+      addFloater(pPos.clone().add(new THREE.Vector3(0,1.15,0)),'⚗️ двойная перегонка ×2!','#ffd75e',0.9);
+    }
+    cell.bounce=0.0001;
+  }else{
+    addFloater(pPos.clone().add(new THREE.Vector3(0,0.7,0)),`${cell.buffer.length}/2`,ESS[drop.type].css,0.9,0.9);
+  }
+  updateMixerVisual(cell);
+}
+function handleFlaskArrival(drop,cell){
+  if(!G.order||G.phase!=='play'){ splatDrop(drop,'флакон закрыт ⛔',false); return; }
+  const p=cellPos(cell.x,cell.y).setY(TILE_TOP+1.05);
+  if(drop.type!==G.order.type){
+    addFloater(p.clone(),`❌ Нужен: ${ESS[G.order.type].icon} ${ESS[G.order.type].name}`,'#ff7b6b',1);
+    splatDrop(drop,null,false);
+    logEvent(`Флакон отклонил ${ESS[drop.type].name}: нужен ${ESS[G.order.type].name}`,'bad');
+    return;
+  }
+  const paid=acceptDropIntoOrder(drop,false);
+  cell.lidJump=1;
+  burstFx(p,ESS[drop.type].color,14,1.7);
+  removeDrop(drop);
+  if(paid>0){ /* монеты уже начислены и показаны внутри */ }
+}
+function acceptDropIntoOrder(drop,auto){
+  const o=G.order;
+  if(!o) return 0;
+  o.filled=Math.min(o.need,o.filled+1);
+  G.combo++; G.comboTimer=5;
+  sPluck(G.combo-1);
+  let pay=0;
+  if(!auto){
+    pay=3;
+    if(drop&&drop.trail>=3&&upCount('coil')>0) pay+=Math.round(3*0.5*upCount('coil'));
+    if(pay>0){
+      G.coins+=pay; stats.coinsEarned+=pay;
+      const cellP=_v.set(0,TILE_TOP+1.4,0);
+      if(drop) addFloater(drop.mesh.position.clone().add(new THREE.Vector3(0,0.55,0)),`+${pay} 🪙`,'#ffd75e',0.9,0.95);
+    }
+    sCoin();
+  }
+  updateHUD();
+  if(o.filled>=o.need) completeOrder();
+  return pay;
+}
+function updateDrops(dt){
+  for(let i=drops.length-1;i>=0;i--){
+    const d=drops[i];
+    if(d.dead) continue;
+    d.t+=dt/d.dur;
+    d.bubbleT-=dt;
+    if(d.bubbleT<=0){
+      d.bubbleT=0.14;
+      spawnP(sparks,d.mesh.position.clone(),ESS[d.type].color,1,{speed:0.15,life:0.4,grav:0.6,up:0.35,spread:0.3});
+    }
+    if(d.t>=1){
+      d.mesh.position.copy(d.toPos);
+      arriveDrop(d);
+      if(d.dead){ drops.splice(i,1); continue; }
+      if(G.phase!=='play') return; /* драфт/финал заморозили мир посреди кадра */
+    }else{
+      const t=d.t, e=t<0.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+      d.mesh.position.lerpVectors(d.fromPos,d.toPos,e);
+      d.mesh.position.y+=Math.sin(t*Math.PI)*0.055;        /* подпрыгивание на стыках */
+      const core=d.mesh.userData.core;
+      if(core){
+        const sq=1-Math.sin(t*Math.PI)*0.16;
+        core.scale.set(1/Math.sqrt(sq),sq,1/Math.sqrt(sq));
+      }
+      if(!ESS[d.type].base) d.mesh.rotation.y+=dt*3;
+    }
+  }
+  drops=drops.filter(d=>!d.dead);
+}
+
+/* ================================================================
+   ЗАКАЗЫ, ВОЛНЫ, ЭКОНОМИКА
+   ================================================================ */
+function orderRewardFor(type,need,wave,isComposite){
+  let r=14+need*4+wave*1.5;
+  if(isComposite) r*=1.15;
+  r*=1+0.3*upCount('gilded');
+  return Math.round(r);
+}
+function patienceFor(type,need){
+  const comp=!ESS[type].base;
+  let t=comp?40+need*4:34+need*2.2;
+  t*=1+0.15*upCount('patient');
+  t*=1+0.15*upCount('catalyst');
+  return Math.round(t);
+}
+function startOrder(){
+  const [type,need]=WAVES[G.wave-1][G.waveOrderIdx];
+  const comp=!ESS[type].base;
+  G.order={ type,need,filled:0,
+    patience:(G.sbInfPatience?Infinity:patienceFor(type,need)),
+    patienceMax:patienceFor(type,need),
+    reward:orderRewardFor(type,need,G.wave,comp) };
+  G.orderNum++;
+  /* флаконы: цвет жидкости под заказ, уровень сбросить */
+  forEachCell(c=>{
+    if(c.type==='flask'){
+      c.parts.liqMat.color.set(ESS[type].color);
+      c.parts.liqMat.emissive.set(ESS[type].color);
+    }
+  });
+  if(G.coins<5){
+    G.coins+=10;
+    logEvent('Аванс клиента: +10 🪙 (иначе лавка встала бы)','warn');
+  }
+  logEvent(`Заказ ${G.orderNum}: «${ORDER_TITLES[type]}» — ${need} × ${ESS[type].icon} ${ESS[type].name} (награда ${G.order.reward} 🪙, терпение ${G.order.patienceMax}с)`,'good');
+  const mixerBtn=document.querySelector('[data-tool="mixer"]');
+  if(mixerBtn) mixerBtn.classList.toggle('pulse',comp&&!hasMixer());
+  if(comp&&!hasMixer()){
+    const pair=Object.entries(RECIPES).find(([,v])=>v===type);
+    if(pair){
+      const [a,b]=pair[0].split('+');
+      toast(`🧬 Нужен ${ESS[type].name}: смешайте ${ESS[a].icon} ${ESS[a].name} и ${ESS[b].icon} ${ESS[b].name} в смесителе! Один поток — слева от котла, второй — снизу (поворот + вертикальный желоб), выход — во флакон.`,7000);
+      logEvent(`Подсказка: для «${ESS[type].name}» нужен смеситель (вход слева и снизу, выход справа во флакон)`,'warn');
+    }
+  }
+  updateHUD();
+}
+function hasMixer(){
+  let found=false;
+  forEachCell(c=>{ if(c.type==='mixer') found=true; });
+  return found;
+}
+function completeOrder(){
+  const o=G.order;
+  if(!o||G.phase!=='play') return;
+  G.coins+=o.reward; stats.coinsEarned+=o.reward; stats.ordersDone++;
+  sComplete();
+  G.shake=Math.min(0.35,G.shake+0.16);
+  forEachCell(c=>{
+    if(c.type==='flask'){
+      const p=cellPos(c.x,c.y).setY(TILE_TOP+1.1);
+      c.lidJump=1.8;
+      burstFx(p,0xffd75e,26,3);
+      ringFx(p,0xffd75e,2);
+    }
+  });
+  const mid=new THREE.Vector3(1.2,TILE_TOP+1.8,0);
+  addFloater(mid,`✅ Заказ сдан! +${o.reward} 🪙`,'#ffd75e',1.35,1.8);
+  logEvent(`✅ Заказ сдан: +${o.reward} 🪙`,'good');
+  if(upCount('resonance')>0){
+    G.resonance=12;
+    addFloater(mid.clone().add(new THREE.Vector3(0,-0.55,0)),'🔔 резонанс: экстракторы быстрее!','#7fd4ff',0.95,1.6);
+    logEvent('Алхимический резонанс: +30% к скорости экстрактов на 12с','good');
+  }
+  G.waveOrderIdx++;
+  if(G.waveOrderIdx>=3){
+    if(G.wave>=10){ winGame(); updateHUD(); return; }
+    openDraft();
+  }else{
+    startOrder();
+  }
+  updateHUD();
+}
+function failOrder(){
+  const o=G.order;
+  if(!o||G.phase!=='play') return;
+  G.rep--; stats.ordersFailed++;
+  const fine=Math.min(10,G.coins);
+  G.coins-=fine;
+  sFail();
+  G.shake=Math.min(0.4,G.shake+0.22);
+  addFloater(new THREE.Vector3(0,TILE_TOP+2.2,0),
+    `💔 Клиент ушёл! −${fine} 🪙, −1 ❤️`,'#ff7b6b',1.3,1.8);
+  logEvent(`💔 Заказ провален (вытекло терпение): −${fine} 🪙, репутация ${G.rep}`,'bad');
+  G.waveOrderIdx++;
+  updateHUD();
+  if(G.rep<=0){ gameOver(); return; }
+  if(G.waveOrderIdx>=3){
+    if(G.wave>=10){ winGame(); return; }
+    openDraft();
+  }else{
+    startOrder();
+  }
+}
+function winGame(){
+  G.phase='win';
+  sComplete();
+  forEachCell(c=>{
+    if(c.type==='flask'){
+      const p=cellPos(c.x,c.y).setY(TILE_TOP+1.2);
+      c.lidJump=2; burstFx(p,0xffd75e,34,3.6); ringFx(p,0xffd75e,2.4);
+    }
+  });
+  logEvent('🏆 Все 10 волн пройдены — шедевр готов!','good');
+  showEnd(true);
+  updateHUD();
+}
+function gameOver(){
+  G.phase='over';
+  sFail();
+  logEvent('💀 Репутация исчерпана — лавку закрыли проверяющие.','bad');
+  showEnd(false);
+  updateHUD();
+}
+function showEnd(won){
+  document.getElementById('endTitle').textContent=won?'🏆 Шедевр века готов!':'💔 Лавка закрыта…';
+  document.getElementById('endText').textContent=won
+    ?'Десять волн, тридцать заказов — и ни один клиент не ушёл без аромата мечты. Браво, алхимик!'
+    :'Клиенты устали ждать, и репутация лавки рухнула. Но реторты ещё тёплы — попробуйте ещё раз!';
+  const mins=Math.floor(G.simTime/60), secs=Math.floor(G.simTime%60);
+  document.getElementById('endStats').innerHTML=`
+    <div>Пройдено волн</div><b>${won?10:G.wave-1}</b>
+    <div>Заказов сдано / провалено</div><b>${stats.ordersDone} / ${stats.ordersFailed}</b>
+    <div>Капель разбито</div><b>${stats.broken}</b>
+    <div>Смешений в котлах</div><b>${stats.mixes}</b>
+    <div>Заработано монет</div><b>${stats.coinsEarned} 🪙</b>
+    <div>Модулей снесено</div><b>${stats.demolished}</b>
+    <div>Время забега</div><b>${mins} мин ${secs} с</b>
+    <div>Улучшений собрано</div><b>${Object.values(G.upgrades).reduce((a,b)=>a+b,0)}</b>`;
+  document.getElementById('endOverlay').classList.remove('hidden');
+}
+function forEachCell(fn){
+  for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){ const c=board[y][x]; if(c) fn(c); }
+}
+
+/* ================================================================
+   ДРАФТ УЛУЧШЕНИЙ
+   ================================================================ */
+function openDraft(){
+  G.phase='draft';
+  sDraft();
+  const box=document.getElementById('draftCards');
+  document.getElementById('draftTitle').textContent=`⚗ Волна ${G.wave} завершена!`;
+  box.innerHTML='';
+  const pool=UPGRADES.filter(u=>upCount(u.id)<(u.max||Infinity));
+  const picks=[];
+  const shuffled=[...pool].sort(()=>Math.random()-0.5);
+  for(let i=0;i<3;i++){
+    if(shuffled[i]) picks.push(shuffled[i]);
+    else picks.push({id:'coins',name:'Мешочек монет',icon:'💰',tag:'монеты',desc:'+40 🪙 сразу. Иногда просто нужны деньги на трубы.'});
+  }
+  picks.forEach(u=>{
+    const card=document.createElement('button');
+    card.className='draftCard';
+    card.innerHTML=`<div class="dIcon">${u.icon}</div><div class="dName">${u.name}</div>
+      <div class="dDesc">${u.desc}</div><div class="dTag">${u.tag}${upCount(u.id)?` · у вас ×${upCount(u.id)}`:''}</div>`;
+    card.onclick=()=>{
+      ensureAudio();
+      applyUpgrade(u.id,true);
+      closeDraftAdvance();
+    };
+    box.appendChild(card);
+  });
+  document.getElementById('draftOverlay').classList.remove('hidden');
+  logEvent(`Драфт после волны ${G.wave}: предложено ${picks.map(p=>p.name).join(', ')}`,'warn');
+}
+function closeDraftAdvance(){
+  document.getElementById('draftOverlay').classList.add('hidden');
+  G.wave++; G.waveOrderIdx=0;
+  G.phase='play';
+  logEvent(`Началась волна ${G.wave}/10`,'good');
+  startOrder();
+  updateHUD();
+}
+function applyUpgrade(id,fromDraft=false){
+  if(id==='coins'){ G.coins+=40; stats.coinsEarned+=40; logEvent('Получено: Мешочек монет +40 🪙','good'); updateHUD(); return; }
+  const u=UPGRADES.find(x=>x.id===id);
+  if(!u) return;
+  G.upgrades[id]=upCount(id)+1;
+  if(id==='patient'){
+    G.rep=Math.min(5,G.rep+1);
+    logEvent('Запас терпения: +1 ❤️ репутации','good');
+  }
+  logEvent(`✨ Улучшение: ${u.icon} ${u.name} (×${G.upgrades[id]})`,'good');
+  if(fromDraft) addFloater(new THREE.Vector3(0,TILE_TOP+2.1,0),`${u.icon} ${u.name}`,'#ffd75e',1.3,1.6);
+  rebuildOwnedChips();
+  rebuildSandboxUpgrades();
+  updateHUD();
+}
+
+/* ================================================================
+   HUD
+   ================================================================ */
+const $=id=>document.getElementById(id);
+let hintTimer=null;
+function setHint(text,sticky=false){
+  const h=$('hintBar'); h.textContent=text;
+  if(!sticky){
+    clearTimeout(hintTimer);
+    hintTimer=setTimeout(()=>{ if(G.hoverHint) h.textContent=G.hoverHint; },4200);
+  }
+}
+let toastTimer=null;
+function toast(text,ms=2600){
+  const t=$('toast'); t.textContent=text; t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>t.classList.remove('show'),ms);
+}
+function logEvent(msg,kind=''){
+  const ul=$('sbLog');
+  if(ul){
+    const li=document.createElement('li');
+    if(kind) li.className=kind;
+    const mm=String(Math.floor(G.simTime/60)).padStart(2,'0'), ss=String(Math.floor(G.simTime%60)).padStart(2,'0');
+    li.textContent=`[${mm}:${ss}] ${msg}`;
+    ul.appendChild(li);
+    while(ul.children.length>120) ul.removeChild(ul.firstChild);
+    ul.scrollTop=ul.scrollHeight;
+  }
+  console.log('[Алхимик]',msg);
+}
+function rebuildOwnedChips(){
+  const wrap=$('ownedList');
+  const entries=Object.entries(G.upgrades).filter(([,n])=>n>0);
+  if(!entries.length){ wrap.innerHTML='<span class="none">пока нет — выбирайте карту после каждой волны</span>'; return; }
+  wrap.innerHTML='';
+  entries.forEach(([id,n])=>{
+    const u=UPGRADES.find(x=>x.id===id);
+    const chip=document.createElement('span');
+    chip.className='upChip'; chip.title=u?u.desc:'';
+    chip.textContent=`${u?u.icon:'✨'} ${u?u.name:id}${n>1?' ×'+n:''}`;
+    wrap.appendChild(chip);
+  });
+}
+function updateHUD(){
+  $('coinsText').textContent=G.sbInfiniteCoins?'∞':G.coins;
+  $('waveText').textContent=`ВОЛНА ${clamp(G.wave,1,10)}/10`;
+  const done=G.waveOrderIdx;
+  $('waveDots').innerHTML='●'.repeat(clamp(done,0,3)).split('').map(()=>'<span style="color:#ffd75e">●</span>').join('')
+    +'○'.repeat(clamp(3-done,0,3));
+  $('repText').textContent='❤️'.repeat(Math.max(0,G.rep))||'0';
+  const o=G.order;
+  if(o){
+    $('orderName').textContent=`«${ORDER_TITLES[o.type]}» · заказ ${G.waveOrderIdx+1}/3`;
+    $('orderClient').textContent=`${CLIENTS[(G.orderNum-1)%CLIENTS.length]} ждёт именно этот аромат…`;
+    const e=ESS[o.type];
+    $('needDot').style.background=e.css; $('needDot').style.color=e.css;
+    $('needText').textContent=`${o.need} × ${e.icon} ${e.name} — ${o.filled}/${o.need}`;
+    $('orderReward').textContent=`Награда за заказ: ${o.reward} 🪙 (+3 🪙 за каплю)`;
+    let pips='';
+    for(let i=0;i<o.need;i++)
+      pips+=`<span class="pip${i<o.filled?' on':''}"${i<o.filled?` style="background:${e.css}"`:''}></span>`;
+    $('filledPips').innerHTML=pips;
+  }
+  /* цены: красным, если не хватает */
+  document.querySelectorAll('.tPrice[data-price]').forEach(el=>{
+    const p=MODULES[el.dataset.price].price;
+    const cant=!G.sbInfiniteCoins&&!G.sbFreeModules&&G.coins<p;
+    el.classList.toggle('cant',cant);
+  });
+  const mixerBtn=document.querySelector('[data-tool="mixer"]');
+  if(mixerBtn&&o) mixerBtn.classList.toggle('pulse',!ESS[o.type].base&&!hasMixer()&&G.phase==='play');
+  $('pauseBtn').textContent=G.userPause?'▶':'⏸';
+}
+function updatePatienceBar(){
+  const o=G.order, fill=$('patienceFill'), sec=$('patienceSec');
+  if(!o||G.phase!=='play'){ return; }
+  if(!isFinite(o.patience)){ fill.style.width='100%'; sec.textContent='∞ (стенд)'; fill.classList.remove('low'); return; }
+  const f=clamp(o.patience/o.patienceMax,0,1);
+  fill.style.width=(f*100).toFixed(1)+'%';
+  fill.classList.toggle('low',f<0.25);
+  sec.textContent=`${Math.ceil(Math.max(0,o.patience))} с`;
+}
+
+/* ================================================================
+   ВВОД: raycast по клеткам, размещение, поворот, снос, спавн
+   ================================================================ */
+const raycaster=new THREE.Raycaster();
+const pointerNdc=new THREE.Vector2();
+const groundPlane=new THREE.Plane(new THREE.Vector3(0,1,0),-TILE_TOP);
+let hoverCell=null;
+G.hoverHint='';
+function pickCell(ev){
+  pointerNdc.set((ev.clientX/innerWidth)*2-1,-(ev.clientY/innerHeight)*2+1);
+  raycaster.setFromCamera(pointerNdc,camera);
+  const hit=new THREE.Vector3();
+  if(!raycaster.ray.intersectPlane(groundPlane,hit)) return null;
+  const cx=Math.round(hit.x/CELL+3), cy=Math.round(hit.z/CELL+3);
+  if(!inBoard(cx,cy)) return null;
+  if(Math.abs(hit.x-GX(cx))>CELL*0.62||Math.abs(hit.z-GZ(cy))>CELL*0.62) return null;
+  return {x:cx,y:cy,point:hit};
+}
+function hoverHintFor(x,y){
+  const cell=board[y][x];
+  if(G.sbSpawnMode) return '🛠 Стенд: клик — заспавнить каплю здесь.';
+  if(cell){
+    if(cell.type==='extractor') return `${ESS[cell.essence].icon} Экстрактор «${ESS[cell.essence].name}»: рождает каплю каждые ${SPAWN_INTERVAL[cell.essence]} с. Клик/ПКМ — повернуть.`;
+    if(cell.type==='flask') return G.order?`🏺 Флакон заказа: принимает только ${ESS[G.order.type].icon} ${ESS[G.order.type].name} (${G.order.filled}/${G.order.need}).`:'🏺 Флакон заказа.';
+    const d=MODULES[cell.type];
+    return `${d.icon} ${d.name}: ${d.desc} Клик/ПКМ/R — повернуть.`;
+  }
+  if(G.tool==='demolish') return 'Снос: кликните модуль, чтобы вернуть 50% стоимости.';
+  const d=MODULES[G.tool];
+  return `Поставить «${d.name}» за ${d.price} 🪙. R/Q/E — повернуть перед установкой.`;
+}
+function onHoverChange(){
+  const c=hoverCell;
+  hoverFrame.visible=!!c;
+  if(c){
+    hoverFrame.position.x=GX(c.x); hoverFrame.position.z=GZ(c.y);
+    const cell=board[c.y][c.x];
+    const bad=G.sbSpawnMode?false:(G.tool==='demolish'&&cell&&cell.type!=='extractor'&&cell.type!=='flask');
+    hoverFrame.userData.mat.emissive.set(bad?0xff5d5d:0xffc23c);
+    G.hoverHint=hoverHintFor(c.x,c.y);
+    if(!G.hintLock) $('hintBar').textContent=G.hoverHint;
+  }else{
+    G.hoverHint='';
+    if(!G.hintLock) $('hintBar').textContent='Выберите модуль снизу. ЛКМ — поставить, ПКМ/R — повернуть, Пробел — пауза.';
+  }
+  updateGhost();
+}
+/* призрак будущего модуля */
+const ghostCache={};
+function getGhost(type){
+  if(ghostCache[type]) return ghostCache[type];
+  const g=BUILDERS[type]();
+  g.traverse(o=>{
+    if(o.isMesh){
+      o.material=o.material.clone();
+      o.material.transparent=true; o.material.opacity=0.45; o.material.depthWrite=false;
+      o.castShadow=false; o.receiveShadow=false;
+    }
+  });
+  g.visible=false; world.add(g); ghostCache[type]=g;
+  return g;
+}
+function updateGhost(){
+  Object.values(ghostCache).forEach(g=>g.visible=false);
+  if(!hoverCell||G.sbSpawnMode) return;
+  if(!MODULES[G.tool]) return;
+  if(board[hoverCell.y][hoverCell.x]) return;
+  const g=getGhost(G.tool);
+  g.position.copy(cellPos(hoverCell.x,hoverCell.y));
+  g.rotation.y=rotYForDir(rotDir(0,G.placementRot));
+  g.visible=true;
+}
+let downInfo=null;
+renderer.domElement.addEventListener('pointermove',ev=>{
+  if(!ev.isPrimary) return;
+  const pick=pickCell(ev);
+  const same=hoverCell&&pick&&hoverCell.x===pick.x&&hoverCell.y===pick.y;
+  hoverCell=pick;
+  if(!same) onHoverChange();
+});
+renderer.domElement.addEventListener('pointerdown',ev=>{
+  ensureAudio();
+  if(ev.isPrimary) downInfo={x:ev.clientX,y:ev.clientY,button:ev.button,t:performance.now()};
+});
+renderer.domElement.addEventListener('contextmenu',ev=>ev.preventDefault());
+renderer.domElement.addEventListener('pointerup',ev=>{
+  if(!ev.isPrimary||!downInfo) return;
+  const dx=ev.clientX-downInfo.x, dy=ev.clientY-downInfo.y;
+  const dragged=Math.hypot(dx,dy)>7;
+  const btn=downInfo.button; downInfo=null;
+  if(dragged) return;                       /* это был вращение камеры */
+  if(G.phase==='draft'||G.phase==='win'||G.phase==='over') return;
+  const pick=pickCell(ev); if(!pick) return;
+  const {x,y}=pick;
+  const cell=board[y][x];
+  if(btn===2){                              /* ПКМ — повернуть */
+    if(cell){ if(!rotateCell(cell,1)) setHint('Флакон поворачивать нельзя.'); }
+    else { G.placementRot=(G.placementRot+1)%4; updateGhost(); }
+    return;
+  }
+  if(btn!==0) return;
+  if(G.sbSpawnMode){
+    const type=$('sbSpawnType').value, dir=parseInt($('sbSpawnDir').value,10);
+    const d=spawnDropAtCell(x,y,type,dir,{trail:0});
+    burstFx(d.mesh.position.clone(),ESS[type].color,12,1.6);
+    sSpawn();
+    logEvent(`Стенд: заспавнена ${ESS[type].icon} ${ESS[type].name} в клетке (${x},${y}) → ${dirName(dir)}`);
+    return;
+  }
+  if(G.tool==='demolish'){ demolishAt(x,y); return; }
+  if(cell){
+    if(cell.type==='flask'){ setHint('🏺 Флакон принимает капли автоматически — просто ведите нужные ароматы сюда.'); return; }
+    rotateCell(cell,1);                     /* клик по модулю поворачивает его */
+    return;
+  }
+  const placed=placeModule(x,y,G.tool,G.placementRot);
+  if(placed&&!ESS[G.order.type].base){}
+  if(placed&&G.order&&!ESS[G.order.type].base&&placed.type==='mixer'){
+    document.querySelector('[data-tool="mixer"]').classList.remove('pulse');
+    setHint('⚗ Смеситель поставлен! Ведите сюда две разные базовые капли — стрелки входа слева и снизу.');
+  }
+});
+function setTool(tool){
+  G.tool=tool;
+  document.querySelectorAll('.toolBtn').forEach(b=>b.classList.toggle('selected',b.dataset.tool===tool));
+  const d=MODULES[tool];
+  if(d) setHint(`${d.icon} ${d.name} (${d.price} 🪙): ${d.desc}`);
+  else setHint('🧨 Режим сноса: кликайте модули, чтобы вернуть 50% стоимости.');
+  sClick();
+  updateGhost();
+}
+document.querySelectorAll('.toolBtn').forEach(b=>{
+  b.addEventListener('click',()=>{ ensureAudio(); setTool(b.dataset.tool); b.blur(); });
+});
+function togglePause(force){
+  G.userPause=force!==undefined?force:!G.userPause;
+  $('pauseBtn').textContent=G.userPause?'▶':'⏸';
+  if(G.userPause) toast('⏸ Пауза — спокойно перестраивайте линию');
+  updateHUD();
+}
+$('pauseBtn').addEventListener('click',e=>{ ensureAudio(); togglePause(); e.currentTarget.blur(); });
+$('muteBtn').addEventListener('click',e=>{
+  ensureAudio();
+  muted=!muted;
+  e.currentTarget.textContent=muted?'🔇':'🔊';
+  if(masterGain) masterGain.gain.value=muted?0:0.9;
+  toast(muted?'🔇 Звук выключен':'🔊 Звук включён',1200);
+  e.currentTarget.blur();
+});
+$('helpBtn').addEventListener('click',e=>{ $('helpOverlay').classList.remove('hidden'); e.currentTarget.blur(); });
+$('helpClose').addEventListener('click',()=>$('helpOverlay').classList.add('hidden'));
+$('restartBtn').addEventListener('click',()=>{ ensureAudio(); $('endOverlay').classList.add('hidden'); resetRun(1); });
+addEventListener('keydown',ev=>{
+  ensureAudio();
+  if(ev.code==='F1'||ev.code==='Backquote'){ ev.preventDefault(); toggleSandbox(); return; }
+  if(ev.code==='Escape'){
+    $('helpOverlay').classList.add('hidden');
+    if($('sandbox').classList.contains('open')) toggleSandbox(false);
+    return;
+  }
+  if(ev.code==='Space'){ ev.preventDefault(); if(G.phase==='play') togglePause(); return; }
+  if(ev.code==='KeyM'){ $('muteBtn').click(); return; }
+  if(G.phase!=='play') return;
+  const toolKeys={Digit1:'chute',Digit2:'turn',Digit3:'splitter',Digit4:'mixer',KeyX:'demolish'};
+  if(toolKeys[ev.code]){ setTool(toolKeys[ev.code]); return; }
+  if(ev.code==='KeyR'||ev.code==='KeyE'||ev.code==='KeyQ'){
+    const step=ev.code==='KeyQ'?-1:1;
+    if(hoverCell){
+      const cell=board[hoverCell.y][hoverCell.x];
+      if(cell){ if(!rotateCell(cell,step)) setHint('Флакон поворачивать нельзя.'); }
+      else{ G.placementRot=((G.placementRot+step)%4+4)%4; updateGhost(); }
+    }else{
+      G.placementRot=((G.placementRot+step)%4+4)%4;
+    }
+  }
+});
+
+/* ================================================================
+   СТЕНД РАЗРАБОТЧИКА (F1 / ~)
+   ================================================================ */
+function toggleSandbox(force){
+  const sb=$('sandbox');
+  const open=force!==undefined?force:!sb.classList.contains('open');
+  sb.classList.toggle('open',open);
+  if(open){ rebuildSandboxUpgrades(); updateSandboxState(true); }
+}
+$('sandboxBtn').addEventListener('click',e=>{ ensureAudio(); toggleSandbox(); e.currentTarget.blur(); });
+function rebuildSandboxUpgrades(){
+  const grid=$('sbUpgradesGrid');
+  if(!grid) return;
+  grid.innerHTML='';
+  UPGRADES.forEach(u=>{
+    const maxed=upCount(u.id)>=(u.max||Infinity);
+    const b=document.createElement('button');
+    b.className='sbBtn'; b.disabled=maxed;
+    b.textContent=`${u.icon} ${u.name}${upCount(u.id)?' ×'+upCount(u.id):''}`;
+    b.title=maxed?'Достигнут максимум':u.desc;
+    b.onclick=()=>{ ensureAudio(); applyUpgrade(u.id); toast(`✨ ${u.name} — у вас ×${G.upgrades[u.id]}`); };
+    grid.appendChild(b);
+  });
+}
+function refreshDebugVisibility(){
+  forEachCell(c=>{ if(c.debugG) c.debugG.visible=G.debugOn; });
+}
+let sbStateT=0, frames=0, fpsT=0, fpsVal=60;
+function updateSandboxState(force=false){
+  if(!$('sandbox').classList.contains('open')&&!force) return;
+  const lines=[`FPS: ${fpsVal} · капель в полёте: ${drops.length} · фаза: ${G.phase}${G.userPause?' (пауза)':''} · скорость ×${G.speed}`];
+  forEachCell(c=>{
+    if(c.type==='extractor'){
+      const nb=board[c.y][c.x+DIRS[portsOf(c).outs[0]].x]&&board[c.y+DIRS[portsOf(c).outs[0]].z][c.x+DIRS[portsOf(c).outs[0]].x];
+      lines.push(`${ESS[c.essence].icon} Экстрактор (${c.x},${c.y}) ${dirName(portsOf(c).outs[0])} · таймер ${nb?c.spawnT.toFixed(1)+'с':'ждёт подключения'}`);
+    }else if(c.type==='mixer'){
+      lines.push(`⚗ Смеситель (${c.x},${c.y}) · буфер: ${c.buffer.map(b=>ESS[b.type].icon).join(' ')}${c.buffer.length===1?' (ждёт вторую)':''}`);
+    }else if(c.type==='splitter'){
+      lines.push(`⑂ Разветвитель (${c.x},${c.y}) · следующий выход: ${c.flip?'налево ↑':'прямо →'}`);
+    }else if(c.type==='flask'){
+      lines.push(`🏺 Флакон (${c.x},${c.y}) · уровень ~${Math.round(c.liquidLevel*100)}%`);
+    }
+  });
+  $('sbState').textContent=lines.join('\n');
+}
+function wireSandbox(){
+  const sel=$('sbWaveSelect');
+  for(let i=1;i<=10;i++){
+    const o=document.createElement('option'); o.value=i; o.textContent=`Волна ${i}`; sel.appendChild(o);
+  }
+  $('sbInfCoins').addEventListener('change',e=>{
+    G.sbInfiniteCoins=e.target.checked;
+    if(G.sbInfiniteCoins&&G.coins<9999){ G.coins=9999; }
+    logEvent(`Стенд: бесконечные монеты ${G.sbInfiniteCoins?'ВКЛ':'ВЫКЛ'}`,'warn');
+    updateHUD();
+  });
+  $('sbFreeModules').addEventListener('change',e=>{
+    G.sbFreeModules=e.target.checked;
+    logEvent(`Стенд: бесплатные модули ${G.sbFreeModules?'ВКЛ':'ВЫКЛ'}`,'warn');
+    updateHUD();
+  });
+  $('sbSetCoins').addEventListener('click',()=>{
+    const v=Math.max(0,parseInt($('sbCoins').value,10)||0);
+    G.coins=v; logEvent(`Стенд: баланс установлен в ${v} 🪙`,'warn'); updateHUD();
+  });
+  document.querySelectorAll('#sbTimeBtns .sbBtn').forEach(b=>{
+    b.addEventListener('click',()=>{
+      G.speed=parseFloat(b.dataset.speed);
+      document.querySelectorAll('#sbTimeBtns .sbBtn').forEach(x=>x.classList.toggle('active',x===b));
+      if(G.speed===0){ G.userPause=false; }
+      logEvent(`Стенд: скорость времени ×${G.speed}`,'warn');
+      updateHUD();
+    });
+  });
+  $('sbInfPatience').addEventListener('change',e=>{
+    G.sbInfPatience=e.target.checked;
+    if(G.order&&G.sbInfPatience) G.order.patience=Infinity;
+    logEvent(`Стенд: бесконечное терпение ${G.sbInfPatience?'ВКЛ':'ВЫКЛ'} (для текущего заказа — при ВКЛ сразу)`,'warn');
+  });
+  $('sbGotoWave').addEventListener('click',()=>{
+    const w=parseInt($('sbWaveSelect').value,10);
+    $('draftOverlay').classList.add('hidden');
+    $('endOverlay').classList.add('hidden');
+    gotoWave(w);
+  });
+  $('sbCompleteOrder').addEventListener('click',()=>{
+    if(G.phase!=='play'||!G.order){ logEvent('Стенд: завершать нечего (игра не в фазе «игра»)','warn'); return; }
+    while(G.order.filled<G.order.need) G.order.filled++;
+    logEvent('Стенд: заказ мгновенно завершён','good');
+    completeOrder();
+  });
+  $('sbFailOrder').addEventListener('click',()=>{
+    if(G.phase!=='play'||!G.order) return;
+    logEvent('Стенд: заказ провален вручную','bad');
+    failOrder();
+  });
+  $('sbSkipWave').addEventListener('click',()=>{
+    if(G.phase==='draft') return;
+    $('endOverlay').classList.add('hidden');
+    if(G.wave>=10){ winGame(); return; }
+    logEvent(`Стенд: пропуск волны ${G.wave} → драфт`,'warn');
+    openDraft();
+  });
+  $('sbSpawnMode').addEventListener('change',e=>{
+    G.sbSpawnMode=e.target.checked;
+    logEvent(`Стенд: режим спавна капли ${G.sbSpawnMode?'ВКЛ — кликайте по клеткам':'ВЫКЛ'}`,'warn');
+    onHoverChange();
+  });
+  $('sbDebug').addEventListener('change',e=>{
+    G.debugOn=e.target.checked;
+    refreshDebugVisibility();
+    logEvent(`Стенд: отладочные стрелки портов ${G.debugOn?'показаны (красный — вход, зелёный — выход)':'скрыты'}`,'warn');
+  });
+  $('sbClearBoard').addEventListener('click',()=>{
+    forEachCell(c=>{ if(MODULES[c.type]){ removeCellMesh(c); board[c.y][c.x]=null; } });
+    logEvent('Стенд: доска очищена (остались экстракторы и флаконы)','warn');
+    if(G.order&&!ESS[G.order.type].base) document.querySelector('[data-tool="mixer"]').classList.add('pulse');
+    updateGhost();
+  });
+  $('sbRestart').addEventListener('click',()=>{ resetRun(1); logEvent('Стенд: забег перезапущен','warn'); });
+}
+function gotoWave(w){
+  G.wave=w; G.waveOrderIdx=0; G.phase='play'; G.userPause=false;
+  G.coins=Math.max(G.coins,80);
+  const sel=$('sbWaveSelect'); if(sel) sel.value=String(w);
+  startOrder();
+  updateHUD();
+  logEvent(`Стенд: переход на волну ${w}/10`,'good');
+  toast(`🧪 Волна ${w}/10`);
+}
+
+/* ================================================================
+   ЗАПУСК / СБРОС ЗАБЕГА
+   ================================================================ */
+function resetStats(){
+  stats.ordersDone=0; stats.ordersFailed=0; stats.broken=0; stats.mixes=0;
+  stats.coinsEarned=0; stats.demolished=0; stats.dropsSpawned=0;
+}
+function resetRun(startWave=1){
+  /* очистить капли, эффекты, модули */
+  drops.forEach(d=>world.remove(d.mesh)); drops=[];
+  pending=[];
+  sparks.pool.forEach(p=>{p.alive=false;p.y=-99;}); steam.pool.forEach(p=>{p.alive=false;p.y=-99;});
+  blots.forEach(b=>b.mesh.visible=false);
+  rings.forEach(r=>r.mesh.visible=false);
+  if(board.length) forEachCell(c=>removeCellMesh(c));
+  board=Array.from({length:ROWS},()=>Array(COLS).fill(null));
+  resetStats();
+  Object.assign(G,{coins:50+(startWave-1)*12,rep:3,wave:startWave,waveOrderIdx:0,orderNum:0,
+    phase:'play',userPause:false,speed:1,simTime:0,combo:0,comboTimer:0,resonance:0,autoT:0,
+    shake:0,upgrades:{},placementRot:0,tool:'chute'});
+  document.querySelectorAll('#sbTimeBtns .sbBtn').forEach(x=>x.classList.toggle('active',x.dataset.speed==='1'));
+  /* неподвижная лавка: экстракторы слева, флаконы справа */
+  makeCell(0,1,'extractor',0,'rose');
+  makeCell(0,3,'extractor',0,'bergamot');
+  makeCell(0,5,'extractor',0,'oud');
+  makeCell(6,1,'flask',0); makeCell(6,3,'flask',0); makeCell(6,5,'flask',0);
+  /* стартовый мини-сетап: линия розы уже собрана — капли текут сразу */
+  for(let x=1;x<=5;x++) makeCell(x,1,'chute',0);
+  setTool('chute');
+  rebuildOwnedChips();
+  rebuildSandboxUpgrades();
+  refreshDebugVisibility();
+  startOrder();
+  updateHUD();
+  logEvent(`Новая партия: волна ${startWave}/10. Линия розы собрана — капли уже текут!`,'good');
+  toast('🌹 Линия розы работает! Соберите бергамотовую линию желобами (клавиша 1).',4200);
+}
+
+/* ================================================================
+   ГЛАВНЫЙ ЦИКЛ
+   ================================================================ */
+const clock=new THREE.Clock();
+let steamT=0;
+function updateExtractors(dt){
+  forEachCell(c=>{
+    if(c.type!=='extractor') return;
+    c.spawnT-=dt;
+    if(c.spawnT>0) return;
+    const out=portsOf(c).outs[0];
+    const nx=c.x+DIRS[out].x, ny=c.y+DIRS[out].z;
+    const next=inBoard(nx,ny)?board[ny][nx]:null;
+    if(!next){ c.spawnT=0.3; return; }        /* выход не подключён — куб «ждёт» */
+    c.spawnT=spawnInterval(c.essence);
+    c.squash=1;
+    stats.dropsSpawned++;
+    const d=spawnDropAtCell(c.x,c.y,c.essence,out);
+    burstFx(d.mesh.position.clone(),ESS[c.essence].color,5,1.1);
+    sSpawn();
+  });
+}
+function updateSim(dt){
+  G.simTime+=dt;
+  updateExtractors(dt);
+  /* авто-пипетка: бесплатная нужная капля каждые 5 тиков (3 c) за стак */
+  if(upCount('pipette')>0){
+    G.autoT+=dt;
+    if(G.autoT>=3.0){
+      G.autoT=0;
+      for(let i=0;i<upCount('pipette')&&G.phase==='play'&&G.order;i++){
+        const flasks=[];
+        forEachCell(c=>{ if(c.type==='flask') flasks.push(c); });
+        const f=flasks[Math.floor(Math.random()*flasks.length)];
+        if(f){
+          f.lidJump=1;
+          const p=cellPos(f.x,f.y).setY(TILE_TOP+1.1);
+          burstFx(p,ESS[G.order.type].color,14,1.8);
+          addFloater(p.clone().add(new THREE.Vector3(0,0.45,0)),'💉 авто-пипетка','#7fd4ff',0.9);
+        }
+        acceptDropIntoOrder(null,true);
+      }
+    }
+  }
+  /* отложенные спавны (двойная перегонка) */
+  for(let i=pending.length-1;i>=0;i--){
+    pending[i].t-=dt;
+    if(pending[i].t<=0){ const fn=pending[i].fn; pending.splice(i,1); fn(); }
+  }
+  updateDrops(dt);
+  if(G.resonance>0) G.resonance-=dt;
+  if(G.comboTimer>0){ G.comboTimer-=dt; if(G.comboTimer<=0) G.combo=0; }
+  /* терпение клиента */
+  if(G.order&&G.phase==='play'){
+    if(isFinite(G.order.patience)){
+      G.order.patience-=dt;
+      if(G.order.patience<=0){ G.order.patience=0; updatePatienceBar(); failOrder(); }
+    }
+  }
+  updatePatienceBar();
+}
+function updateCellVisuals(dt,realT){
+  forEachCell(c=>{
+    const m=c.mesh; if(!m) return;
+    /* пружинный bounce при установке */
+    let sx=1,sy=1,sz=1;
+    if(c.bounce>0){
+      c.bounce+=dt*2.6;
+      const b=clamp(c.bounce,0,1);
+      const s=1+Math.sin(b*Math.PI)*(1-b)*0.22;
+      sx=sz=s; sy=2-s;
+      if(b>=1) c.bounce=0;
+    }
+    /* squash экстрактора при выдаче капли */
+    if(c.squash>0){
+      c.squash=Math.max(0,c.squash-dt*3.2);
+      const q=Math.sin(c.squash*Math.PI)*0.2;
+      sy*=1-q; sx*=1+q*0.7; sz*=1+q*0.7;
+    }
+    m.scale.set(sx,sy,sz);
+    /* плавный поворот к целевому углу (ближайший эквивалент) */
+    if(c.type!=='flask'){
+      const base=-c.rot*Math.PI/2;
+      const k=Math.round((m.rotation.y-base)/TAU);
+      const target=base+k*TAU;
+      m.rotation.y+=(target-m.rotation.y)*Math.min(1,dt*9);
+    }
+    const parts=c.parts;
+    if(parts.flame){
+      const f=1+Math.sin(realT*13+c.seed*7)*0.16+Math.sin(realT*29+c.seed)*0.08;
+      parts.flame.scale.set(1,f,1);
+      if(parts.flameCore) parts.flameCore.scale.set(1,2-f,1);
+    }
+    if(parts.gem){ parts.gem.rotation.y+=dt*1.6; parts.gem.position.y=0.58+Math.sin(realT*2+c.seed)*0.03; }
+    if(parts.crystal){ parts.crystal.rotation.y+=dt*1.8; parts.crystal.rotation.x+=dt*0.7; }
+    if(parts.wheels){
+      c.flowV=Math.max(0,c.flowV-dt*0.7);
+      const sp=0.4+c.flowV*7;
+      parts.wheels.forEach(w=>w.rotation.z-=sp*dt);
+    }
+    if(c.type==='mixer'&&parts.liquid&&c.buffer.length>0){
+      parts.liquid.position.y=0.55+Math.sin(realT*9+c.seed)*0.012;
+    }
+    if(c.type==='flask'&&parts.liquid){
+      const target=G.order?(G.order.filled/G.order.need):0;
+      c.liquidLevel+=(target-c.liquidLevel)*Math.min(1,dt*3.2);
+      parts.liquid.scale.y=Math.max(0.001,c.liquidLevel*0.52);
+      if(c.lidJump>0){
+        c.lidJump=Math.max(0,c.lidJump-dt*1.6);
+        const j=Math.sin(clamp(c.lidJump,0,1)*Math.PI)*0.34*c.lidJump;
+        parts.lid.position.y=1.07+j;
+        parts.lid.rotation.z=Math.sin(clamp(c.lidJump,0,1)*Math.PI*2)*0.18*c.lidJump;
+      }
+    }
+  });
+}
+function animate(){
+  requestAnimationFrame(animate);
+  const rawDt=Math.min(clock.getDelta(),0.05);
+  const realT=clock.elapsedTime;
+  frames++; fpsT+=rawDt;
+  if(fpsT>=0.5){ fpsVal=Math.round(frames/fpsT); frames=0; fpsT=0; }
+  const playing=G.phase==='play'&&!G.userPause&&G.speed>0;
+  const dtSim=playing?rawDt*G.speed:0;
+  if(dtSim>0) updateSim(dtSim);
+  updateCellVisuals(rawDt,realT);
+  /* пар из котлов и экстракторов (живёт и при паузе — красиво) */
+  steamT-=rawDt;
+  if(steamT<=0){
+    steamT=0.18;
+    forEachCell(c=>{
+      if(c.type==='mixer') puffSteam(cellPos(c.x,c.y).setY(TILE_TOP+1.25));
+      else if(c.type==='extractor'&&Math.random()<0.3) puffSteam(cellPos(c.x,c.y).setY(TILE_TOP+1.05));
+    });
+  }
+  updatePool(sparks,rawDt);
+  updatePool(steam,rawDt);
+  updateRings(rawDt);
+  updateBlots(rawDt);
+  updateFloaters(rawDt);
+  /* пульс подсветки клетки */
+  if(hoverFrame.visible) hoverFrame.userData.mat.emissiveIntensity=1.3+Math.sin(realT*6)*0.5;
+  /* тряска мира */
+  if(G.shake>0.001){
+    G.shake*=Math.pow(0.0018,rawDt); /* быстрое затухание */
+    world.position.set(rand(-1,1)*G.shake*0.14,rand(-1,1)*G.shake*0.07,rand(-1,1)*G.shake*0.14);
+  }else world.position.set(0,0,0);
+  glowLight.intensity=11+Math.sin(realT*7)*2.5;
+  /* состояние стенда ~2 раза в секунду */
+  sbStateT-=rawDt;
+  if(sbStateT<=0){ sbStateT=0.5; updateSandboxState(); }
+  controls.update();
+  composer.render();
+}
+addEventListener('resize',()=>{
+  camera.aspect=innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+  composer.setSize(innerWidth,innerHeight);
+});
+
+/* ---------------- Старт ---------------- */
+wireSandbox();
+resetRun(1);
+setHint('🌹 Линия розы уже собрана! Первая партия потечёт во флакон справа. Клавиша 1 — желоб, клик — поставить.',true);
+setTimeout(()=>{ if(!G.hintLock) $('hintBar').textContent='ЛКМ — поставить модуль · ПКМ/R — повернуть · Пробел — пауза · F1 — стенд разработчика.'; },6500);
+animate();
+/*暴露 для отладки из консоли браузера */
+window.__alchemist={G,board:()=>board,drops:()=>drops,resetRun,gotoWave,spawnDropAtCell,completeOrder,failOrder,applyUpgrade,openDraft};
+</script>
+</body>
+</html>
+ade,openDraft};
+</script>
+</body>
+</html>
